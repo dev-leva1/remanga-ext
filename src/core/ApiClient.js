@@ -180,11 +180,14 @@ class ApiClient {
     const validText = validators.sanitizeCommentText(text);
     logger.debug(`Комментарий к главе ${validId}`);
 
-    return this.request('/api/v2/activity/comments/', {
+    return this.request('/api/v3/activity/comments/', {
       method: 'POST',
       body: {
         text: validText,
-        chapter: validId
+        is_pinned: false,
+        target_type: 'chapter',
+        target_id: validId,
+        page: -1
       }
     });
   }
