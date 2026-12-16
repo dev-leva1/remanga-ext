@@ -38,14 +38,14 @@ node --check dist/remanga-extension.user.js
 
 The built script is `dist/remanga-extension.user.js`. The Telegram feedback bot is a separate Node.js/PostgreSQL service.
 
-See the [documentation index](docs/README.md), [developer guide](docs/DEVELOPER_GUIDE.md), [architecture](docs/ARCHITECTURE.md), [data and permissions](docs/PRIVACY.md), [changelog](CHANGELOG.md) and [contribution guide](CONTRIBUTING.md).
+See the [documentation index](docs/README.md), [developer guide](docs/DEVELOPER_GUIDE.md), [architecture](docs/ARCHITECTURE.md), [data and permissions](docs/PRIVACY.md), [changelog](CHANGELOG.md) and [contribution guide](docs/CONTRIBUTING.md).
 
 ## Feedback and security
 
-Report bugs or suggest features through [GitHub Issues](https://github.com/dev-leva1/remanga-ext/issues/new/choose) or the [Telegram feedback bot](https://t.me/remanga_extension_bot). See [SECURITY.md](SECURITY.md) for vulnerability reporting. Do not share credentials or private data.
+Report bugs or suggest features through [GitHub Issues](https://github.com/dev-leva1/remanga-ext/issues/new/choose) or the [Telegram feedback bot](https://t.me/remanga_extension_bot). See [SECURITY.md](docs/SECURITY.md) for vulnerability reporting. Do not share credentials or private data.
 
 ## License
 
-[MIT](LICENSE) for original project code; [third-party notices](THIRD_PARTY_NOTICES.md) apply to bundled external components.
+[MIT](LICENSE) for original project code.
 
 Remanga Enhanced is an independent project, not an official ReManga product. Follow the platform's rules. Rate limits do not guarantee protection from account restrictions. Do not use automated actions for spam.

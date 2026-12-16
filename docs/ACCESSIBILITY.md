@@ -38,7 +38,7 @@ For interface changes:
 - Ensure that dynamic notifications and operation results are accessible.
 - Avoid introducing unnecessary accessibility regressions.
 
-Contributors should follow the [Design System](DESIGN.md), [Contribution Guidelines](CONTRIBUTING.md), and [Developer Guide](docs/DEVELOPER_GUIDE.md).
+Contributors should follow the [Design System](DESIGN.md), [Contribution Guidelines](CONTRIBUTING.md), and [Developer Guide](DEVELOPER_GUIDE.md).
 
 Pull requests should describe relevant accessibility considerations, manual checks performed, and any remaining limitations.
 

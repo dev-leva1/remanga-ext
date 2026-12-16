@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Проверьте существующие Issues. Не публикуйте токены, cookies, персональные данные или детали уязвимостей. Для уязвимостей используйте SECURITY.md.
+        Проверьте существующие Issues. Не публикуйте токены, cookies, персональные данные или детали уязвимостей. Для уязвимостей используйте docs/SECURITY.md.
   - type: dropdown
     id: component
     attributes:

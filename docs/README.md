@@ -8,7 +8,7 @@
 | --- | --- |
 | [USER_GUIDE.md](USER_GUIDE.md) | Установка, настройки и устранение проблем |
 | [PRIVACY.md](PRIVACY.md) | Данные, разрешения userscript и обратная связь |
-| [SECURITY.md](../SECURITY.md) | Приватное сообщение об уязвимости |
+| [SECURITY.md](SECURITY.md) | Приватное сообщение об уязвимости |
 
 ## Разработчикам
 
@@ -20,15 +20,16 @@
 | [feedback-bot/README.md](../feedback-bot/README.md) | Отдельный Telegram-сервис |
 | [RELEASE.md](RELEASE.md) | Версии, tag-driven релизы, проверка целостности и обновления |
 | [ADR-0001](adr/0001-release-channel-and-ci.md) | Решение о канале релизов, CD и CI-проверках |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) | Правила участия |
-| [DESIGN.md](../DESIGN.md) / [PRODUCT.md](../PRODUCT.md) | Дизайн и продуктовый контекст |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Правила участия |
+| [DESIGN.md](DESIGN.md) / [PRODUCT.md](PRODUCT.md) | Дизайн и продуктовый контекст |
+| [ACCESSIBILITY.md](ACCESSIBILITY.md) | Цели доступности и ожидания для контрибьюторов |
 
 ## Планы и исследования
 
 - [ROADMAP.md](ROADMAP.md) — реализованные и планируемые функции; не обещание сроков.
 - [RESEARCH.md](RESEARCH.md) — исследовательские заметки.
 - [ROADMAP_ARCHITECTURE.md](ROADMAP_ARCHITECTURE.md) — исторический план от 12 апреля 2026 года.
-- [TECH_DEBT_AUDIT.md](../TECH_DEBT_AUDIT.md) — снимок аудита, требует сверки с текущим кодом.
+- [TECH_DEBT_AUDIT.md](TECH_DEBT_AUDIT.md) — снимок аудита, требует сверки с текущим кодом.
 
 ## Архив
 
