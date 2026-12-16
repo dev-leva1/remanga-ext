@@ -240,9 +240,7 @@ class FeedbackButton {
     if (typeof source.u === 'string') {
       try {
         const url = new URL(source.u);
-        const hostname = url.hostname.toLowerCase();
-        const allowedHosts = ['remanga.org', 'xn--80aaig9ahr.xn--c1avg'];
-        if (allowedHosts.some(host => hostname === host || hostname.endsWith(`.${host}`))) {
+        if (validators.isSupportedHost(url.hostname)) {
           safeContext.u = url.toString();
         }
       } catch (error) {

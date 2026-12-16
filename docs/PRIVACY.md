@@ -8,10 +8,10 @@
 
 | Данные / разрешение | Назначение |
 | --- | --- |
-| `@match https://remanga.org/*`, `@match https://xn--80aaig9ahr.xn--c1avg/*` | Выполнение скрипта на страницах ReManga и зеркала `реманга.орг` |
+| `@match https://remanga.org/*`, `@match https://xn--80aaig9ahr.xn--c1avg/*` | Выполнение скрипта на страницах ReManga и зеркала `реманга.орг` (`реманга.орг` нормализуется браузером в punycode) |
 | `GM.getValue`, `GM.setValue` | Настройки, статистика, время проверки обновлений, состояние автокомментариев и лимитера |
 | `GM.xmlHttpRequest` | Запросы к API ReManga и проверка версии userscript |
-| Cookie `auth:token` (fallback `token`) ReManga | Извлекается API-клиентом и декодируется для авторизации запросов к API соответствующий площадки (`api.remanga.org` или `api.xn--80aaig9ahr.xn--c1avg`) от имени пользователя |
+| Cookie `auth:token` (fallback `token`) ReManga | Извлекается API-клиентом и декодируется для авторизации запросов к API соответствующей площадки (`api.remanga.org` или `api.xn--80aaig9ahr.xn--c1avg`) от имени пользователя |
 | `localStorage` | Флаг локальной отладки `remanga_ext_debug` |
 
 В заголовке userscript разрешены подключения (`@connect`) к `api.remanga.org`, `api.xn--80aaig9ahr.xn--c1avg`, `github.com` и `githubusercontent.com`. На `remanga.org` запросы идут на `api.remanga.org`, на зеркале — на `api.xn--80aaig9ahr.xn--c1avg`. GitHub используется для получения собранного userscript последнего релиза и проверки версии: `https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js`. Запрос проходит через редирект GitHub на `release-assets.githubusercontent.com` (поддомен `githubusercontent.com`), поэтому разрешены оба хоста. Исходники API-клиента и механизма обновлений: [ApiClient.js](../src/core/ApiClient.js), [UpdateChecker.js](../src/core/UpdateChecker.js).

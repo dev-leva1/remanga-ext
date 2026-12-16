@@ -73,6 +73,22 @@ test('isValidToken проверяет длину и символы токена'
   assert.equal(validators.isValidToken(123), false);
 });
 
+test('isMirrorHost и isSupportedHost проверяют хосты ReManga', () => {
+  assert.equal(validators.isMirrorHost('xn--80aaig9ahr.xn--c1avg'), true);
+  assert.equal(validators.isMirrorHost('XN--80AAIG9AHR.XN--C1AVG'), true);
+  assert.equal(validators.isMirrorHost('m.xn--80aaig9ahr.xn--c1avg'), false);
+  assert.equal(validators.isMirrorHost('remanga.org'), false);
+  assert.equal(validators.isMirrorHost('evil-xn--80aaig9ahr.xn--c1avg'), false);
+
+  assert.equal(validators.isSupportedHost('remanga.org'), true);
+  assert.equal(validators.isSupportedHost('m.remanga.org'), true);
+  assert.equal(validators.isSupportedHost('xn--80aaig9ahr.xn--c1avg'), true);
+  assert.equal(validators.isSupportedHost('m.xn--80aaig9ahr.xn--c1avg'), true);
+  assert.equal(validators.isSupportedHost('remanga.org.evil.com'), false);
+  assert.equal(validators.isSupportedHost('evilremanga.org'), false);
+  assert.equal(validators.isSupportedHost(''), false);
+});
+
 test('sanitizeGuildName обрезает и проверяет длину', () => {
   assert.equal(validators.sanitizeGuildName('  Гильдия  '), 'Гильдия');
   assert.equal(validators.sanitizeGuildName('a'.repeat(100)), 'a'.repeat(100));

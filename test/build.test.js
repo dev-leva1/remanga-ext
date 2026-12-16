@@ -50,6 +50,10 @@ test('renderUserscript формирует метаданные userscript-заг
     .filter(line => line.startsWith('// @match '))
     .map(line => line.trim().split(/\s+/).pop());
   assert.deepEqual(matchHosts, ['https://remanga.org/*', 'https://xn--80aaig9ahr.xn--c1avg/*']);
+
+  const cyrillicMirror = new URL('https://реманга.орг/catalog');
+  assert.equal(cyrillicMirror.hostname, 'xn--80aaig9ahr.xn--c1avg');
+  assert.ok(matchHosts.includes(`https://${cyrillicMirror.hostname}/*`));
 });
 
 test('renderUserscript включает changelog текущей версии', () => {

@@ -4,17 +4,14 @@
 
 class ApiClient {
   constructor() {
-    this.baseURL = ApiClient.resolveBaseURL(
-      typeof window !== 'undefined' ? window.location.hostname : ''
-    );
+    this.baseURL = ApiClient.resolveBaseURL(window.location.hostname);
     this.token = null;
     this.requestCount = 0;
     this.lastRequestTime = 0;
   }
 
   static resolveBaseURL(hostname) {
-    const host = String(hostname || '').toLowerCase();
-    if (host === 'xn--80aaig9ahr.xn--c1avg' || host.endsWith('.xn--80aaig9ahr.xn--c1avg')) {
+    if (validators.isMirrorHost(hostname)) {
       return 'https://api.xn--80aaig9ahr.xn--c1avg';
     }
     return 'https://api.remanga.org';
@@ -34,16 +31,18 @@ class ApiClient {
       }
     });
 
-    const raw = values['auth:token'] || values.token;
-    if (!raw) {
-      return null;
+    for (const raw of [values['auth:token'], values.token]) {
+      if (!raw) {
+        continue;
+      }
+      try {
+        return decodeURIComponent(raw);
+      } catch {
+        // Некорректный percent-encoding: пробуем fallback token.
+      }
     }
 
-    try {
-      return decodeURIComponent(raw);
-    } catch {
-      return null;
-    }
+    return null;
   }
 
   /**

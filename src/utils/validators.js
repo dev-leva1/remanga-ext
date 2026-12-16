@@ -47,6 +47,22 @@ const validators = {
   },
 
   /**
+   * Проверка хоста зеркала (точное совпадение)
+   */
+  isMirrorHost(hostname) {
+    return String(hostname || '').toLowerCase() === 'xn--80aaig9ahr.xn--c1avg';
+  },
+
+  /**
+   * Проверка поддерживаемого хоста ReManga и его поддоменов
+   */
+  isSupportedHost(hostname) {
+    const host = String(hostname || '').toLowerCase();
+    return host === 'remanga.org' || host.endsWith('.remanga.org') ||
+      host === 'xn--80aaig9ahr.xn--c1avg' || host.endsWith('.xn--80aaig9ahr.xn--c1avg');
+  },
+
+  /**
    * Санитизация ID главы
    */
   sanitizeChapterId(value) {
