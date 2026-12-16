@@ -39,13 +39,14 @@ jobs:
         run: node scripts/ci/pr-metadata.js --dry-run
 
   apply:
-    name: apply-size-label
+    name: apply-metadata
     needs: analyze
     # Activation is separate from review: set the repository variable after reviewing dry-run output.
     if: vars.PR_METADATA_APPLY == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
       pull-requests: write
     steps:
       - name: Checkout trusted default-branch code
@@ -59,10 +60,11 @@ jobs:
         with:
           node-version: 24
 
-      - name: Apply size label
+      - name: Apply size label and sticky report
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: node scripts/ci/pr-metadata.js --apply

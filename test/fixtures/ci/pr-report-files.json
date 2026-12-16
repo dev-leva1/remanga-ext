@@ -1,0 +1,30 @@
+[
+  {
+    "filename": "src/core/ApiClient.js",
+    "status": "modified",
+    "additions": 3,
+    "deletions": 1,
+    "patch": "@@ -1,2 +1,4 @@\n-old\n+new\n+line\n+line"
+  },
+  {
+    "filename": "test/api-client.test.js",
+    "status": "modified",
+    "additions": 2,
+    "deletions": 1,
+    "patch": "@@ -1,2 +1,3 @@\n-test('old', () => {});\n+test('new', () => {});\n+it('extra', () => {});"
+  },
+  {
+    "filename": "dist/remanga-extension.user.js",
+    "status": "modified",
+    "additions": 20,
+    "deletions": 10,
+    "patch": "@@ -1 +1 @@\n+generated\n-generated"
+  },
+  {
+    "filename": "feedback-bot/src/database/migrations/001_add.sql",
+    "status": "added",
+    "additions": 2,
+    "deletions": 0,
+    "patch": "@@ -0,0 +1,2 @@\n+CREATE TABLE x;\n+SELECT 1;"
+  }
+]
