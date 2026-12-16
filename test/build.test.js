@@ -34,13 +34,13 @@ test('build.js экспортирует контракт сборки', () => {
 
 test('renderUserscript формирует метаданные userscript-заголовка', () => {
   assert.match(script, /^\/\/ ==UserScript==/);
-  assert.match(header, new RegExp(`^// @version\\s+${pkg.version.replace(/\./g, '\\.')}$`, 'm'));
+  assert.ok(header.split('\n').includes(`// @version      ${pkg.version}`));
   assert.match(header, new RegExp(`^// @updateURL\\s+${EXPECTED_UPDATE_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
   assert.match(header, new RegExp(`^// @downloadURL\\s+${EXPECTED_UPDATE_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
   assert.match(header, /^\/\/ @connect\s+api\.remanga\.org$/m);
   assert.match(header, /^\/\/ @connect\s+github\.com$/m);
   assert.match(header, /^\/\/ @connect\s+githubusercontent\.com$/m);
-  assert.equal(header.includes('raw.githubusercontent.com'), false);
+  assert.doesNotMatch(header, /raw\.githubusercontent\.com/);
 });
 
 test('renderUserscript включает changelog текущей версии', () => {

@@ -9,8 +9,9 @@ const { extractReleaseNotes } = require('../scripts/release-notes.js');
 const rootDir = path.join(__dirname, '..');
 const changelog = fs.readFileSync(path.join(rootDir, 'CHANGELOG.md'), 'utf8');
 const currentVersion = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')).version;
-const currentSection = changelog.match(new RegExp(`^## v${currentVersion.replace(/\./g, '\\.')} - (.+)$`, 'm'));
-const currentTitle = currentSection ? currentSection[1] : null;
+const sectionPrefix = `## v${currentVersion} - `;
+const currentSection = changelog.split('\n').find(line => line.startsWith(sectionPrefix));
+const currentTitle = currentSection ? currentSection.slice(sectionPrefix.length) : null;
 const scriptPath = path.join(rootDir, 'scripts', 'release-notes.js');
 
 test('extracts title and notes for current version from real CHANGELOG', () => {
