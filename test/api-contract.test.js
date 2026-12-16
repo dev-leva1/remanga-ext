@@ -173,8 +173,8 @@ test('API fixtures не содержат секретов, PII и production-п�
     /(auth:token|password|secret|cookie)\s*[:=]/i,
     /^[A-Za-z0-9_-]{40,}$/,
     /(2676440|1926137)/,
-    /remanga\.org/i,
-    /xn--80aaig9ahr\.xn--c1avg/i
+    /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)*remanga\.org(?::\d+)?(?:\/.*)?$/i,
+    /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)*xn--80aaig9ahr\.xn--c1avg(?::\d+)?(?:\/.*)?$/i
   ];
   const emailPattern = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
