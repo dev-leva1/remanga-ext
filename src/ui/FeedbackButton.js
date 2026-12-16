@@ -241,7 +241,8 @@ class FeedbackButton {
       try {
         const url = new URL(source.u);
         const hostname = url.hostname.toLowerCase();
-        if (hostname === 'remanga.org' || hostname.endsWith('.remanga.org')) {
+        const allowedHosts = ['remanga.org', 'xn--80aaig9ahr.xn--c1avg'];
+        if (allowedHosts.some(host => hostname === host || hostname.endsWith(`.${host}`))) {
           safeContext.u = url.toString();
         }
       } catch (error) {

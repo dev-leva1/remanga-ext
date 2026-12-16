@@ -73,8 +73,8 @@ export const validators = {
       const parsed = new URL(url);
       const hostname = parsed.hostname.toLowerCase();
 
-      // Только remanga.org
-      if (hostname !== 'remanga.org' && !hostname.endsWith('.remanga.org')) {
+      const allowedHosts = ['remanga.org', 'xn--80aaig9ahr.xn--c1avg'];
+      if (!allowedHosts.some(host => hostname === host || hostname.endsWith(`.${host}`))) {
         return null;
       }
 

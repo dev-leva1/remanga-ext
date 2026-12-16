@@ -2,7 +2,7 @@
   <img src="dist/logo.svg" alt="Remanga Enhanced" width="96" height="96">
   <h1>Remanga Enhanced</h1>
   <p><strong>Больше возможностей на ReManga — прямо в браузере.</strong></p>
-  <p>Userscript для автоматизации привычных действий, настройки интерфейса и удобной навигации на remanga.org.</p>
+  <p>Userscript для автоматизации привычных действий, настройки интерфейса и удобной навигации на remanga.org и зеркале реманга.орг.</p>
   <p>
     <a href="https://github.com/dev-leva1/remanga-ext/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/dev-leva1/remanga-ext?style=flat-square&color=2563eb"></a>
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/dev-leva1/remanga-ext?style=flat-square"></a>
@@ -26,7 +26,7 @@
 | Автолайк при открытии главы | Подсветка гильдий и тултипы пользователей |
 | Опциональный автокомментарий с пользовательским текстом | Случайный тайтл и полноэкранный просмотр обложки |
 
-Все настройки доступны из кнопки расширения в шапке ReManga. Автолайк и автокомментарии выключены по умолчанию. Настройки и счётчики действий хранятся в хранилище userscript.
+Все настройки доступны из кнопки расширения в шапке ReManga. Автолайк и автокомментарии выключены по умолчанию. Настройки и счётчики действий хранятся в хранилище userscript и общие для `remanga.org` и зеркала `xn--80aaig9ahr.xn--c1avg` (`реманга.орг`).
 
 ## Установка
 
@@ -40,7 +40,7 @@
    | Safari | [Stay](https://apps.apple.com/us/app/stay-for-safari/id1591620171) |
 
 2. Откройте [файл установки](https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js) и подтвердите установку в менеджере.
-3. Перейдите на [remanga.org](https://remanga.org/), авторизуйтесь и откройте настройки расширения.
+3. Перейдите на [remanga.org](https://remanga.org/) или зеркало [реманга.орг](https://xn--80aaig9ahr.xn--c1avg/), авторизуйтесь и откройте настройки расширения. Настройки и статистика общие для обеих площадок.
 
 Если установка не открылась автоматически, см. [руководство пользователя](docs/USER_GUIDE.md). Исторические версии доступны в [GitHub Releases](https://github.com/dev-leva1/remanga-ext/releases). Установка и проверка обновлений используют один и тот же userscript из последнего стабильного GitHub Release. Пользователям v1.8.1 и более ранних версий нужно один раз открыть новую ссылку установки и подтвердить обновление в менеджере userscript. Не удаляйте старый скрипт заранее: проверьте, что менеджер обновляет существующую установку. Целостность файла проверяется по `SHA256SUMS.txt` и attestation релиза — команды см. в [RELEASE.md](docs/RELEASE.md).
 

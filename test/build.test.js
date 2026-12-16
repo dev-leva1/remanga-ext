@@ -40,7 +40,16 @@ test('renderUserscript формирует метаданные userscript-заг
   const connectHosts = header.split('\n')
     .filter(line => line.startsWith('// @connect '))
     .map(line => line.trim().split(/\s+/).pop());
-  assert.deepEqual(connectHosts, ['api.remanga.org', 'github.com', 'githubusercontent.com']);
+  assert.deepEqual(connectHosts, [
+    'api.remanga.org',
+    'api.xn--80aaig9ahr.xn--c1avg',
+    'github.com',
+    'githubusercontent.com'
+  ]);
+  const matchHosts = header.split('\n')
+    .filter(line => line.startsWith('// @match '))
+    .map(line => line.trim().split(/\s+/).pop());
+  assert.deepEqual(matchHosts, ['https://remanga.org/*', 'https://xn--80aaig9ahr.xn--c1avg/*']);
 });
 
 test('renderUserscript включает changelog текущей версии', () => {

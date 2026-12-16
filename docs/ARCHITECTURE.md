@@ -1,4 +1,4 @@
-# Прагматичная архитектура Tampermonkey-расширения для remanga.org
+# Прагматичная архитектура Tampermonkey-расширения для remanga.org и зеркала реманга.орг
 
 ## 1. Актуальная структура проекта
 
@@ -72,7 +72,8 @@ feedback-bot/
 ### 2.2 ApiClient
 
 Клиент для API remanga:
-- извлекает и валидирует токен из cookie;
+- выбирает `baseURL` API по хосту страницы (`api.remanga.org` или `api.xn--80aaig9ahr.xn--c1avg`);
+- извлекает и валидирует токен из cookie `auth:token` (fallback `token`) с `decodeURIComponent`;
 - инициализируется методом `init()`;
 - выполняет запросы через `GM.xmlHttpRequest`;
 - имеет встроенный rate limiting;
@@ -116,7 +117,7 @@ Singleton-менеджер статистики:
 - **HeaderCustomizer** — настройки и модификации элементов header.
 - **ProfileCustomizer** — кастомизация блоков профиля пользователя.
 - **GuildHighlighter** — подсветка гильдий на релевантных страницах.
-- **UserTooltip** — tooltip по пользователю с данными из API и рендерером.
+- **UserTooltip** — tooltip по пользователю с данными из API и рендерером; аватар строится от текущего origin.
 - **RandomTitleNavigator** — переход к случайному тайтлу на страницах `/catalog` и `/manga`.
 - **TitleCoverPreview** — полноэкранный просмотр обложки тайтла.
 

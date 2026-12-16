@@ -36,7 +36,8 @@ class TooltipRenderer {
   buildContent(userData) {
     const { username, avatar, level, chapters_read, main_club, is_online } = userData;
 
-    const avatarUrl = avatar?.high ? `https://remanga.org/media/${avatar.high}` : '';
+    const origin = window.location?.origin || 'https://remanga.org';
+    const avatarUrl = avatar?.high ? `${origin}/media/${avatar.high}` : '';
     const safeAvatarUrl = this.escapeAttribute(avatarUrl);
     const safeUsername = this.escapeAttribute(username || '');
     const clubName = main_club?.name || 'Нет гильдии';

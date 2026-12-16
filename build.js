@@ -41,13 +41,15 @@ function buildHeader() {
 // @name         Remanga Enhanced
 // @namespace    remanga.ext
 // @version      ${version}
-// @description  Автоматизация действий на remanga.org: автолайк, массовая отметка глав
+// @description  Автоматизация действий на remanga.org и зеркале реманга.орг: автолайк, массовая отметка глав
 // @author       dev-leva1
 // @match        https://remanga.org/*
+// @match        https://xn--80aaig9ahr.xn--c1avg/*
 // @grant        GM.getValue
 // @grant        GM.setValue
 // @grant        GM.xmlHttpRequest
 // @connect      api.remanga.org
+// @connect      api.xn--80aaig9ahr.xn--c1avg
 // @connect      github.com
 // @connect      githubusercontent.com
 // @homepageURL  https://github.com/dev-leva1/remanga-ext
