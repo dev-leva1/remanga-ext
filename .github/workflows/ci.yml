@@ -71,6 +71,36 @@ jobs:
       - name: Audit feedback-bot dependencies
         run: npm --prefix feedback-bot audit --audit-level=low
 
+  performance:
+    name: performance-report
+    if: github.event_name != 'workflow_call'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Advisory report-only: over-budget metrics exit 0; missing data/harness errors fail visibly.
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Measure performance budgets (report-only)
+        run: node scripts/performance.js
+
+      - name: Upload performance report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance-report
+          path: artifacts/performance/
+          if-no-files-found: error
+
   gitleaks:
     name: gitleaks
     runs-on: ubuntu-24.04

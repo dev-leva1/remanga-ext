@@ -98,6 +98,17 @@ module.exports = [
     rules: styleRules
   },
   {
+    files: ['test/fixtures/performance/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'script',
+      globals: {
+        ...globals.browser
+      }
+    },
+    rules: styleRules
+  },
+  {
     files: ['feedback-bot/src/**/*.js', 'feedback-bot/test/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,

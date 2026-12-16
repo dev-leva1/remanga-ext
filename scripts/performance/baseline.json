@@ -1,0 +1,451 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-16T14:14:25.976Z",
+  "commit": "71af5abe5beb30918288a390e66ad5b3d8e0f22b",
+  "environment": {
+    "node": "v26.14.0",
+    "platform": "linux",
+    "arch": "x64",
+    "osRelease": "7.3.6-17-omarchy",
+    "cpuModel": "Intel(R) Core(TM) i3-10100F CPU @ 3.60GHz",
+    "cpuCount": 8,
+    "totalMemoryBytes": 16613441536,
+    "browser": {
+      "path": "/usr/bin/chromium",
+      "version": "Chrome/159.0.8154.58",
+      "product": "Chrome/159.0.8154.58",
+      "protocolVersion": "1.3"
+    },
+    "runner": "local",
+    "runnerOs": null,
+    "runnerImage": null,
+    "ci": false,
+    "userscriptVersion": "1.9.0",
+    "samples": 7,
+    "mode": "report-only",
+    "instrumentation": "harness-only (fixture injection); production userscript is not instrumented",
+    "fixtures": "test/fixtures/performance/"
+  },
+  "samples": 7,
+  "build": {
+    "rawBytes": 225324,
+    "gzipBytes": 47544
+  },
+  "scenarios": {
+    "navigation": {
+      "metrics": {
+        "initMs": {
+          "count": 7,
+          "min": 15.5,
+          "median": 22.700000002980232,
+          "p95": 91.71000000238413,
+          "max": 110.10000000149012
+        },
+        "routeReinitMs": {
+          "count": 56,
+          "min": 306.5,
+          "median": 314.3500000014901,
+          "p95": 353.70000000298023,
+          "max": 411.19999999552965
+        },
+        "domNodesDelta": {
+          "count": 7,
+          "min": 5,
+          "median": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "duplicateUiElements": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupDomNodesDelta": {
+          "count": 7,
+          "min": 3,
+          "median": 3,
+          "p95": 3,
+          "max": 3
+        },
+        "cleanupLiveObservers": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupLiveListeners": {
+          "count": 7,
+          "min": 3,
+          "median": 3,
+          "p95": 3,
+          "max": 3
+        },
+        "cleanupActiveTimers": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupDuplicateUiElements": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "liveListenersAtReady": {
+          "count": 7,
+          "min": 17,
+          "median": 17,
+          "p95": 17,
+          "max": 17
+        },
+        "liveObserversAtReady": {
+          "count": 7,
+          "min": 2,
+          "median": 2,
+          "p95": 2,
+          "max": 2
+        }
+      }
+    },
+    "chapters-list": {
+      "metrics": {
+        "initMs": {
+          "count": 7,
+          "min": 19.400000005960464,
+          "median": 65.10000000149012,
+          "p95": 148.26999999880786,
+          "max": 163.29999999701977
+        },
+        "domNodesDelta": {
+          "count": 7,
+          "min": 5,
+          "median": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "mutationBurstObserverCallbacks": {
+          "count": 7,
+          "min": 10,
+          "median": 10,
+          "p95": 10,
+          "max": 10
+        },
+        "mutationBurstTimerCallbacks": {
+          "count": 7,
+          "min": 2,
+          "median": 2,
+          "p95": 2,
+          "max": 2
+        },
+        "mutationBurstTimerSchedules": {
+          "count": 7,
+          "min": 10,
+          "median": 10,
+          "p95": 10,
+          "max": 10
+        },
+        "mutationBurstApiRequests": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "duplicateUiElements": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupDomNodesDelta": {
+          "count": 7,
+          "min": 5,
+          "median": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "cleanupLiveObservers": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupLiveListeners": {
+          "count": 7,
+          "min": 13,
+          "median": 13,
+          "p95": 13,
+          "max": 13
+        },
+        "cleanupActiveTimers": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupDuplicateUiElements": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "liveListenersAtReady": {
+          "count": 7,
+          "min": 17,
+          "median": 17,
+          "p95": 17,
+          "max": 17
+        },
+        "liveObserversAtReady": {
+          "count": 7,
+          "min": 2,
+          "median": 2,
+          "p95": 2,
+          "max": 2
+        },
+        "mutationBurstObserverCallbackMs": {
+          "count": 7,
+          "min": 0.10000000149011612,
+          "median": 0.20000000298023224,
+          "p95": 0.2700000040233135,
+          "max": 0.30000000447034836
+        },
+        "mutationBurstTimerCallbackMs": {
+          "count": 7,
+          "min": 0,
+          "median": 0.10000000149011612,
+          "p95": 0.10000000149011612,
+          "max": 0.10000000149011612
+        }
+      }
+    },
+    "tooltip-hover-burst": {
+      "metrics": {
+        "initMs": {
+          "count": 7,
+          "min": 57.79999999701977,
+          "median": 70.89999999850988,
+          "p95": 206.6300000041723,
+          "max": 212.90000000596046
+        },
+        "tooltipVisibleMs": {
+          "count": 7,
+          "min": 505.30000000447035,
+          "median": 515.6999999955297,
+          "p95": 518.4500000029802,
+          "max": 519.2000000029802
+        },
+        "maxTooltipElements": {
+          "count": 7,
+          "min": 1,
+          "median": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "tooltipDomNodesAdded": {
+          "count": 7,
+          "min": 18,
+          "median": 18,
+          "p95": 18,
+          "max": 18
+        },
+        "hoverBurstTimersScheduled": {
+          "count": 7,
+          "min": 31,
+          "median": 31,
+          "p95": 31,
+          "max": 31
+        },
+        "hoverBurstTimersExecuted": {
+          "count": 7,
+          "min": 1,
+          "median": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "hoverBurstApiRequests": {
+          "count": 7,
+          "min": 1,
+          "median": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "tooltipNodesAfterMouseOut": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "duplicateUiElements": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupDomNodesDelta": {
+          "count": 7,
+          "min": 3,
+          "median": 3,
+          "p95": 3,
+          "max": 3
+        },
+        "cleanupLiveObservers": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupLiveListeners": {
+          "count": 7,
+          "min": 3,
+          "median": 3,
+          "p95": 3,
+          "max": 3
+        },
+        "cleanupActiveTimers": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupDuplicateUiElements": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "liveListenersAtReady": {
+          "count": 7,
+          "min": 7,
+          "median": 7,
+          "p95": 7,
+          "max": 7
+        },
+        "liveObserversAtReady": {
+          "count": 7,
+          "min": 2,
+          "median": 2,
+          "p95": 2,
+          "max": 2
+        }
+      }
+    },
+    "settings-open-close": {
+      "metrics": {
+        "initMs": {
+          "count": 7,
+          "min": 24.19999999552965,
+          "median": 31.100000001490116,
+          "p95": 77.68000000044702,
+          "max": 85
+        },
+        "openMs": {
+          "count": 70,
+          "min": 1,
+          "median": 1.699999999254942,
+          "p95": 7.829999996721742,
+          "max": 14.800000004470348
+        },
+        "settingsOpenDomNodes": {
+          "count": 7,
+          "min": 80,
+          "median": 80,
+          "p95": 80,
+          "max": 80
+        },
+        "maxSettingsPages": {
+          "count": 7,
+          "min": 1,
+          "median": 1,
+          "p95": 1,
+          "max": 1
+        },
+        "openCloseDomNodesDelta": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "openCloseObserverDelta": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "duplicateUiElements": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupDomNodesDelta": {
+          "count": 7,
+          "min": 5,
+          "median": 5,
+          "p95": 5,
+          "max": 5
+        },
+        "cleanupLiveObservers": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupLiveListeners": {
+          "count": 7,
+          "min": 13,
+          "median": 13,
+          "p95": 13,
+          "max": 13
+        },
+        "cleanupActiveTimers": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "cleanupDuplicateUiElements": {
+          "count": 7,
+          "min": 0,
+          "median": 0,
+          "p95": 0,
+          "max": 0
+        },
+        "liveListenersAtReady": {
+          "count": 7,
+          "min": 17,
+          "median": 17,
+          "p95": 17,
+          "max": 17
+        },
+        "liveObserversAtReady": {
+          "count": 7,
+          "min": 2,
+          "median": 2,
+          "p95": 2,
+          "max": 2
+        }
+      }
+    }
+  }
+}
