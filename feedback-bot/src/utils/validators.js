@@ -2,6 +2,8 @@
  * Валидация и санитизация входных данных
  */
 
+const ALLOWED_HOSTS = ['remanga.org', 'xn--80aaig9ahr.xn--c1avg'];
+
 export const validators = {
   /**
    * Валидация типа обращения
@@ -73,8 +75,7 @@ export const validators = {
       const parsed = new URL(url);
       const hostname = parsed.hostname.toLowerCase();
 
-      // Только remanga.org
-      if (hostname !== 'remanga.org' && !hostname.endsWith('.remanga.org')) {
+      if (!ALLOWED_HOSTS.some(host => hostname === host || hostname.endsWith(`.${host}`))) {
         return null;
       }
 

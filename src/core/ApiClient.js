@@ -1,25 +1,59 @@
 /**
- * API клиент для взаимодействия с remanga.org API
+ * API клиент для взаимодействия с remanga.org и зеркалом реманга.орг
  */
 
 class ApiClient {
   constructor() {
-    this.baseURL = 'https://api.remanga.org';
+    this.baseURL = ApiClient.resolveBaseURL(window.location.hostname);
     this.token = null;
     this.requestCount = 0;
     this.lastRequestTime = 0;
+  }
+
+  static resolveBaseURL(hostname) {
+    if (validators.isMirrorHost(hostname)) {
+      return 'https://api.xn--80aaig9ahr.xn--c1avg';
+    }
+    return 'https://api.remanga.org';
+  }
+
+  static readAuthToken(cookieString) {
+    const cookies = String(cookieString || '').split(';');
+    const values = {};
+    cookies.forEach(cookie => {
+      const separator = cookie.indexOf('=');
+      if (separator === -1) {
+        return;
+      }
+      const name = cookie.slice(0, separator).trim();
+      if (name === 'auth:token' || name === 'token') {
+        values[name] = cookie.slice(separator + 1).trim();
+      }
+    });
+
+    for (const raw of [values['auth:token'], values.token]) {
+      if (!raw) {
+        continue;
+      }
+      try {
+        return decodeURIComponent(raw);
+      } catch {
+        // Некорректный percent-encoding: пробуем fallback token.
+      }
+    }
+
+    return null;
   }
 
   /**
    * Извлечение токена из cookie
    */
   extractToken() {
-    const match = document.cookie.match(/token=([^;]+)/);
-    if (!match) {
+    const token = ApiClient.readAuthToken(document.cookie);
+    if (!token) {
       throw new Error('Пользователь не авторизован');
     }
 
-    const token = match[1];
     if (!validators.isValidToken(token)) {
       throw new Error('Невалидный токен авторизации');
     }

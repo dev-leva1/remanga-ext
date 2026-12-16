@@ -2,13 +2,15 @@
 // @name         Remanga Enhanced
 // @namespace    remanga.ext
 // @version      1.8.2
-// @description  Автоматизация действий на remanga.org: автолайк, массовая отметка глав
+// @description  Автоматизация действий на remanga.org и зеркале реманга.орг: автолайк, массовая отметка глав
 // @author       dev-leva1
 // @match        https://remanga.org/*
+// @match        https://xn--80aaig9ahr.xn--c1avg/*
 // @grant        GM.getValue
 // @grant        GM.setValue
 // @grant        GM.xmlHttpRequest
 // @connect      api.remanga.org
+// @connect      api.xn--80aaig9ahr.xn--c1avg
 // @connect      github.com
 // @connect      githubusercontent.com
 // @homepageURL  https://github.com/dev-leva1/remanga-ext
@@ -196,6 +198,22 @@ const validators = {
       return false;
     }
     return /^[a-zA-Z0-9_-]+$/.test(token);
+  },
+
+  /**
+   * Проверка хоста зеркала (точное совпадение)
+   */
+  isMirrorHost(hostname) {
+    return String(hostname || '').toLowerCase() === 'xn--80aaig9ahr.xn--c1avg';
+  },
+
+  /**
+   * Проверка поддерживаемого хоста ReManga и его поддоменов
+   */
+  isSupportedHost(hostname) {
+    const host = String(hostname || '').toLowerCase();
+    return host === 'remanga.org' || host.endsWith('.remanga.org') ||
+      host === 'xn--80aaig9ahr.xn--c1avg' || host.endsWith('.xn--80aaig9ahr.xn--c1avg');
   },
 
   /**
@@ -1182,27 +1200,61 @@ class Statistics {
 }
 
 /**
- * API клиент для взаимодействия с remanga.org API
+ * API клиент для взаимодействия с remanga.org и зеркалом реманга.орг
  */
 
 class ApiClient {
   constructor() {
-    this.baseURL = 'https://api.remanga.org';
+    this.baseURL = ApiClient.resolveBaseURL(window.location.hostname);
     this.token = null;
     this.requestCount = 0;
     this.lastRequestTime = 0;
+  }
+
+  static resolveBaseURL(hostname) {
+    if (validators.isMirrorHost(hostname)) {
+      return 'https://api.xn--80aaig9ahr.xn--c1avg';
+    }
+    return 'https://api.remanga.org';
+  }
+
+  static readAuthToken(cookieString) {
+    const cookies = String(cookieString || '').split(';');
+    const values = {};
+    cookies.forEach(cookie => {
+      const separator = cookie.indexOf('=');
+      if (separator === -1) {
+        return;
+      }
+      const name = cookie.slice(0, separator).trim();
+      if (name === 'auth:token' || name === 'token') {
+        values[name] = cookie.slice(separator + 1).trim();
+      }
+    });
+
+    for (const raw of [values['auth:token'], values.token]) {
+      if (!raw) {
+        continue;
+      }
+      try {
+        return decodeURIComponent(raw);
+      } catch {
+        // Некорректный percent-encoding: пробуем fallback token.
+      }
+    }
+
+    return null;
   }
 
   /**
    * Извлечение токена из cookie
    */
   extractToken() {
-    const match = document.cookie.match(/token=([^;]+)/);
-    if (!match) {
+    const token = ApiClient.readAuthToken(document.cookie);
+    if (!token) {
       throw new Error('Пользователь не авторизован');
     }
 
-    const token = match[1];
     if (!validators.isValidToken(token)) {
       throw new Error('Невалидный токен авторизации');
     }
@@ -2003,7 +2055,8 @@ class TooltipRenderer {
   buildContent(userData) {
     const { username, avatar, level, chapters_read, main_club, is_online } = userData;
 
-    const avatarUrl = avatar?.high ? `https://remanga.org/media/${avatar.high}` : '';
+    const origin = window.location?.origin || 'https://remanga.org';
+    const avatarUrl = avatar?.high ? `${origin}/media/${avatar.high}` : '';
     const safeAvatarUrl = this.escapeAttribute(avatarUrl);
     const safeUsername = this.escapeAttribute(username || '');
     const clubName = main_club?.name || 'Нет гильдии';
@@ -3641,8 +3694,7 @@ class FeedbackButton {
     if (typeof source.u === 'string') {
       try {
         const url = new URL(source.u);
-        const hostname = url.hostname.toLowerCase();
-        if (hostname === 'remanga.org' || hostname.endsWith('.remanga.org')) {
+        if (validators.isSupportedHost(url.hostname)) {
           safeContext.u = url.toString();
         }
       } catch (error) {
@@ -6260,7 +6312,7 @@ class RemangaExtension {
    * Проверка авторизации пользователя
    */
   isUserLoggedIn() {
-    return document.cookie.includes('token=');
+    return ApiClient.readAuthToken(document.cookie) !== null;
   }
 
   /**

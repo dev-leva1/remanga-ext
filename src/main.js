@@ -280,7 +280,7 @@ class RemangaExtension {
    * Проверка авторизации пользователя
    */
   isUserLoggedIn() {
-    return document.cookie.includes('token=');
+    return ApiClient.readAuthToken(document.cookie) !== null;
   }
 
   /**

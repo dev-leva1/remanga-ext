@@ -43,12 +43,17 @@ test('validateBrowser нормализует браузер и сводит не
   assert.equal(validators.validateBrowser(null), null);
 });
 
-test('validateUrl разрешает только remanga.org и поддомены', () => {
+test('validateUrl разрешает remanga.org и зеркало с поддоменами', () => {
   assert.equal(validators.validateUrl('https://remanga.org'), 'https://remanga.org/');
   assert.equal(validators.validateUrl('https://m.remanga.org/manga/1?x=2'), 'https://m.remanga.org/manga/1?x=2');
+  assert.equal(validators.validateUrl('https://xn--80aaig9ahr.xn--c1avg'), 'https://xn--80aaig9ahr.xn--c1avg/');
+  assert.equal(validators.validateUrl('https://m.xn--80aaig9ahr.xn--c1avg/manga/1'), 'https://m.xn--80aaig9ahr.xn--c1avg/manga/1');
+  assert.equal(validators.validateUrl('https://реманга.орг/manga/1'), 'https://xn--80aaig9ahr.xn--c1avg/manga/1');
   assert.equal(validators.validateUrl('https://remanga.org.evil.com/x'), null);
   assert.equal(validators.validateUrl('https://evilremanga.org/x'), null);
   assert.equal(validators.validateUrl('https://evil.com/?next=https://remanga.org'), null);
+  assert.equal(validators.validateUrl('https://xn--80aaig9ahr.xn--c1avg.evil.com/x'), null);
+  assert.equal(validators.validateUrl('https://evilxn--80aaig9ahr.xn--c1avg/x'), null);
   assert.equal(validators.validateUrl('not-a-url'), null);
   assert.equal(validators.validateUrl(''), null);
   assert.equal(validators.validateUrl(null), null);

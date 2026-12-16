@@ -4,7 +4,7 @@ Guidance for coding agents in this repo.
 
 ## Проект
 
-Tampermonkey extension for remanga.org automation: chapter auto-like, bulk mark-as-read.
+Tampermonkey extension for remanga.org and mirror `xn--80aaig9ahr.xn--c1avg` (реманга.орг) automation: chapter auto-like, bulk mark-as-read.
 
 ## Сборка и разработка
 
@@ -72,7 +72,8 @@ main.js (С‚РѕС‡РєР° РІС…РѕРґР°)
 
 **ApiClient:**
 - Rate limit: min 300ms between requests.
-- Auto token from cookie (token=...).
+- Host-aware baseURL: remanga.org -> api.remanga.org, mirror -> api.xn--80aaig9ahr.xn--c1avg.
+- Auto token from cookie `auth:token` with fallback `token`, decoded via decodeURIComponent.
 - Use GM.xmlHttpRequest to bypass CORS.
 - Timeout: 15 sec.
 
@@ -90,7 +91,7 @@ main.js (С‚РѕС‡РєР° РІС…РѕРґР°)
 
 ## API Endpoints
 
-Official remanga.org API:
+Official ReManga API (same endpoints on both API hosts):
 
 - `POST /api/activity/views/` - mark chapter read
   - Body: `{ chapter: chapterId }`

@@ -63,7 +63,7 @@ Workflow `.github/workflows/ci.yml` запускается на pull request, pu
 - `verify-26` и `verify-24` — матрица Node 26/24: `npm ci`, `npm run lint`, сборка с проверкой `git diff --exit-code -- dist`, `node --check`, `npm test`, установка и тесты feedback-bot, `docker build` образа feedback-bot, оба `npm audit --audit-level=low`.
 - `gitleaks` — поиск секретов в git-истории с `.gitleaks.toml`.
 - `workflow-security` — `actionlint` и `zizmor` для файлов GitHub Actions.
-- `links` — проверка markdown-ссылок через lychee. В CI исключён хост `remanga.org` (GitHub-раннеры получают 403); локально проверяйте ссылки на сайт отдельно.
+- `links` — проверка markdown-ссылок через lychee. В CI исключены `remanga.org` и зеркало `xn--80aaig9ahr.xn--c1avg` / `реманга.орг` (GitHub-раннеры получают 403); локально проверяйте ссылки на сайт отдельно.
 - `dependency-review` — проверка новых зависимостей в PR (блокирует уязвимости severity `low` и выше).
 - `codeql` — анализ `javascript-typescript` с `security-extended` в отдельном workflow `.github/workflows/codeql.yml` (PR, push в `main`, еженедельное расписание).
 

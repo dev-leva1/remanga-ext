@@ -16,12 +16,13 @@
 - Profile and header customization, guild highlighting and user tooltips.
 - Random title navigation and full-screen cover previews.
 - Settings, local action statistics and update checks.
+- Works on both [ReManga](https://remanga.org/) and its mirror `xn--80aaig9ahr.xn--c1avg` (`реманга.орг`) with shared settings and statistics.
 
 ## Installation
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) for Chrome, Edge or Firefox, or [Stay](https://apps.apple.com/us/app/stay-for-safari/id1591620171) for Safari.
 2. Open the [userscript installer](https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js) and confirm installation in the manager.
-3. Sign in to [ReManga](https://remanga.org/) and use the extension settings button in the site header.
+3. Sign in to [ReManga](https://remanga.org/) or its mirror `xn--80aaig9ahr.xn--c1avg` and use the extension settings button in the site header.
 
 The userscript interface and detailed documentation are primarily in Russian. Installation and update checks use the same built userscript from the latest stable GitHub Release. Users upgrading from v1.8.1 or earlier should open the new install link once and confirm an update of their existing script. Do not uninstall the old script first; check that the manager recognizes the existing installation. Verify file integrity with the release `SHA256SUMS.txt` and attestation; see the [release guide](docs/RELEASE.md) for commands.
 
