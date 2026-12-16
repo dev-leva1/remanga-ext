@@ -69,17 +69,17 @@ node --check dist/remanga-extension.user.js
 
 Сборка создаёт `dist/remanga-extension.user.js` с актуальными метаданными и changelog. Telegram-бот — отдельный сервис; для сборки userscript он не нужен.
 
-Подробности: [Developer Guide](docs/DEVELOPER_GUIDE.md) · [Contributing](CONTRIBUTING.md).
+Подробности: [Developer Guide](docs/DEVELOPER_GUIDE.md) · [Contributing](docs/CONTRIBUTING.md).
 
 ## Обратная связь
 
 - [Сообщить об ошибке или предложить улучшение](https://github.com/dev-leva1/remanga-ext/issues/new/choose).
 - [Telegram-бот обратной связи](https://t.me/remanga_extension_bot) — также доступен из настроек расширения.
-- Уязвимости: [SECURITY.md](SECURITY.md). Не публикуйте токены, cookies и персональные данные в Issues.
+- Уязвимости: [SECURITY.md](docs/SECURITY.md). Не публикуйте токены, cookies и персональные данные в Issues.
 
 ## Лицензия и ограничения
 
-Код проекта распространяется по [MIT](LICENSE); сторонние компоненты — по их собственным [лицензиям](THIRD_PARTY_NOTICES.md).
+Код проекта распространяется по [MIT](LICENSE).
 
 Remanga Enhanced — независимый userscript, не официальный продукт ReManga. Соблюдайте правила сайта и не используйте автоматизацию для спама. Ограничение частоты запросов не гарантирует отсутствие санкций со стороны платформы. Совместимость зависит от изменений интерфейса и API ReManga.
 

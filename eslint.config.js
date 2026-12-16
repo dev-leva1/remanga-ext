@@ -63,8 +63,7 @@ module.exports = [
       'dist/**',
       'node_modules/**',
       'feedback-bot/node_modules/**',
-      '.agents/**',
-      '.claude/**'
+      '.agents/**'
     ]
   },
   js.configs.recommended,
@@ -86,17 +85,6 @@ module.exports = [
       'no-redeclare': ['error', { builtinGlobals: false }],
       'no-unused-vars': ['error', { vars: 'local' }]
     }
-  },
-  {
-    files: ['debug-menu.js'],
-    languageOptions: {
-      ecmaVersion: 2022,
-      sourceType: 'script',
-      globals: {
-        ...globals.browser
-      }
-    },
-    rules: styleRules
   },
   {
     files: ['build.js', 'eslint.config.js', 'scripts/**/*.js', 'test/**/*.js'],
