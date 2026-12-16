@@ -29,7 +29,19 @@ jobs:
     env:
       TAG: ${{ github.ref_name }}
     steps:
-      - name: Checkout
+      - name: Checkout trusted default-branch validation code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: trust
+          persist-credentials: false
+
+      - name: Validate release context
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node trust/scripts/ci/validate-release-context.js
+
+      - name: Checkout release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

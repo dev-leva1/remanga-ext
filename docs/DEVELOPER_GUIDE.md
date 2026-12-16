@@ -31,7 +31,7 @@ docker build -t remanga-feedback-bot-ci feedback-bot
 | `npm run dev` | Сборка и подсказка об установке в Tampermonkey |
 | `npm run lint` | ESLint для всего репозитория (userscript, бот, тесты, скрипты) |
 | `npm run lint:fix` | Автоисправление ESLint; проверяйте diff |
-| `npm test` | Unit-тесты userscript, сборщика и release-notes (`node:test`) |
+| `npm test` | Unit-тесты userscript, сборщика, release-notes и CI-политик (`node:test`) |
 | `npm run test:bot` | Unit-тесты feedback-bot (`npm --prefix feedback-bot test`) |
 | `node --check dist/remanga-extension.user.js` | Проверка синтаксиса собранного userscript |
 | `git diff --exit-code -- dist` | Проверка воспроизводимости сборки (dist не расходится с исходниками) |
@@ -52,13 +52,13 @@ docker build -t remanga-feedback-bot-ci feedback-bot
 | `src/utils/` | Валидация, DOM, логирование, changelog |
 | `feedback-bot/` | Отдельный Telegram-сервис |
 | `test/`, `feedback-bot/test/` | Unit-тесты на `node:test` |
-| `scripts/` | Вспомогательные скрипты (извлечение release notes) |
+| `scripts/` | Вспомогательные скрипты (release notes, проверка контекста релиза и политики CI) |
 | `dist/` | Собранный userscript и логотип |
 | `docs/` | Документация |
 
 ## CI-проверки
 
-Workflow `.github/workflows/ci.yml` запускается на pull request, push в `main`, merge queue и вызывается из release workflow. Обязательные проверки для `main`:
+Workflow `.github/workflows/ci.yml` запускается на pull request, push в `main`, merge queue и вызывается из release workflow. Границы доверия PR/форков, исключение CodeQL и ручные настройки GitHub описаны в [SECURITY.md](SECURITY.md#модель-доверия-ci-для-публичных-pr). Обязательные проверки для `main`:
 
 - `verify-26` и `verify-24` — матрица Node 26/24: `npm ci`, `npm run lint`, сборка с проверкой `git diff --exit-code -- dist`, `node --check`, `npm test`, установка и тесты feedback-bot, `docker build` образа feedback-bot, оба `npm audit --audit-level=low`.
 - `gitleaks` — поиск секретов в git-истории с `.gitleaks.toml`.

@@ -17,6 +17,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      # Required by CodeQL to upload SARIF results; fork PR tokens remain read-only for all other scopes.
       security-events: write
     steps:
       - name: Checkout
