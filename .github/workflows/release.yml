@@ -34,6 +34,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Validate release context
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/validate-release-context.js
+
       - name: Setup Node.js
         # zizmor: ignore[cache-poisoning] -- npm cache holds registry packages, not release artifacts; tag pushes are trusted.
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

@@ -40,11 +40,12 @@ git push origin "refs/tags/$TAG"
 Workflow `.github/workflows/release.yml`:
 
 1. `verify` вызывает полный CI (`.github/workflows/ci.yml`) на коммите тега.
-2. `publish` проверяет формат тега, совпадение с `package.json` и `package-lock.json` и отсутствие существующего релиза `TAG`.
-3. Пересобирает проект, проверяет `git diff --exit-code -- dist` и `node --check dist/remanga-extension.user.js`.
-4. Генерирует заголовок и заметки из `CHANGELOG.md`, создаёт `dist/SHA256SUMS.txt`.
-5. Создаёт provenance attestation для `dist/remanga-extension.user.js` через `actions/attest`.
-6. Создаёт draft release (`gh release create --verify-tag --draft`), загружает `remanga-extension.user.js` и `SHA256SUMS.txt`, затем публикует `--draft=false --latest`. Порядок draft → assets → publish обязателен для immutable releases: после публикации assets изменить нельзя.
+2. `publish` до установки зависимостей проверяет через `scripts/ci/validate-release-context.js`, что репозиторий, событие tag push, `TAG`/ref и коммит в истории `main` соответствуют ожидаемым (границы доверия — в [SECURITY.md](SECURITY.md#модель-доверия-ci-для-публичных-pr)).
+3. `publish` проверяет формат тега, совпадение с `package.json` и `package-lock.json` и отсутствие существующего релиза `TAG`.
+4. Пересобирает проект, проверяет `git diff --exit-code -- dist` и `node --check dist/remanga-extension.user.js`.
+5. Генерирует заголовок и заметки из `CHANGELOG.md`, создаёт `dist/SHA256SUMS.txt`.
+6. Создаёт provenance attestation для `dist/remanga-extension.user.js` через `actions/attest`.
+7. Создаёт draft release (`gh release create --verify-tag --draft`), загружает `remanga-extension.user.js` и `SHA256SUMS.txt`, затем публикует `--draft=false --latest`. Порядок draft → assets → publish обязателен для immutable releases: после публикации assets изменить нельзя.
 
 ## Настройки репозитория
 
