@@ -11,7 +11,7 @@
     "lint:fix": "eslint src/**/*.js --fix"
   },
   "devDependencies": {
-    "eslint": "^8.57.0"
+    "eslint": "^10.17.0"
   },
   "keywords": [
     "tampermonkey",
