@@ -9,6 +9,7 @@
     "dev": "node build.js && echo 'Готово! Установите dist/remanga-extension.user.js в Tampermonkey'",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "perf": "node scripts/performance.js",
     "test": "node --test test/*.test.js",
     "test:bot": "npm --prefix feedback-bot test"
   },

@@ -21,12 +21,13 @@ npm test
 npm run test:bot
 npm run build
 node --check dist/remanga-extension.user.js
+npm run perf
 
 # Разработка (сборка + инструкция)
 npm run dev
 ```
 
-Build output: `dist/remanga-extension.user.js` - ready Tampermonkey userscript. CI (`.github/workflows/ci.yml`) runs lint, unit tests (userscript + feedback-bot), build reproducibility (`git diff --exit-code -- dist`), syntax check, feedback-bot Docker build, audit, gitleaks, workflow-security and links; CodeQL runs separately. Manual browser smoke checks remain required.
+Build output: `dist/remanga-extension.user.js` - ready Tampermonkey userscript. CI (`.github/workflows/ci.yml`) runs lint, unit tests (userscript + feedback-bot), build reproducibility (`git diff --exit-code -- dist`), syntax check, advisory performance report (`npm run perf`), feedback-bot Docker build, audit, gitleaks, workflow-security and links; CodeQL runs separately. Manual browser smoke checks remain required.
 
 ## Архитектура
 

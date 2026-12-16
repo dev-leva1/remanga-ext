@@ -1,0 +1,271 @@
+{
+  "version": 1,
+  "mode": "report-only",
+  "samples": 7,
+  "notes": "Thresholds are derived from scripts/performance/baseline.json (2026-12-16, commit 71af5ab) measured on local fixtures in headless Chromium. CI stays advisory until maintainers review a stable baseline and promote the check as described in docs/DEVELOPER_GUIDE.md#performance-budgets.",
+  "build": {
+    "rawBytes": {
+      "aggregate": "max",
+      "max": 248000,
+      "reason": "Baseline 225324 B raw on main plus 10% rounded headroom for reviewed feature growth; still catches unintended bundles/assets."
+    },
+    "gzipBytes": {
+      "aggregate": "max",
+      "max": 55000,
+      "reason": "Baseline 47544 B gzip (-9) on main plus ~15% headroom for compression variance and reviewed growth."
+    }
+  },
+  "scenarios": {
+    "navigation": {
+      "metrics": {
+        "initMs": {
+          "aggregate": "p95",
+          "max": 150,
+          "reason": "Baseline p95 40.6 ms for initial ready on chapters fixture; generous headroom for CI scheduler jitter while catching multi-hundred-ms blocking init."
+        },
+        "routeReinitMs": {
+          "aggregate": "p95",
+          "max": 420,
+          "reason": "Baseline p95 327.5 ms includes the intentional 300 ms route timer; +~90 ms headroom tolerates CI scheduling but rejects an extra debounce/timer (~600 ms)."
+        },
+        "domNodesDelta": {
+          "aggregate": "max",
+          "max": 8,
+          "reason": "Baseline max 5 nodes (persistent settings button plus two chapter buttons); 8 allows one small bounded widget and rejects duplicate button injection."
+        },
+        "duplicateUiElements": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 duplicate remanga-ext ids across repeated route re-init; any duplicate is a regression."
+        },
+        "cleanupDomNodesDelta": {
+          "aggregate": "max",
+          "max": 4,
+          "reason": "Baseline cleanup leaves 3 nodes (persistent settings button); +1 margin catches accumulating route DOM."
+        },
+        "cleanupLiveObservers": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 live observers after full cleanup; every observer must disconnect."
+        },
+        "cleanupLiveListeners": {
+          "aggregate": "max",
+          "max": 5,
+          "reason": "Baseline 3 live listeners remain on the persistent settings button; 5 allows small bounded handler growth and rejects leaked route/document listeners."
+        },
+        "cleanupActiveTimers": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 timers after cleanup settles; pending route/debounce timers must not survive cleanup."
+        },
+        "cleanupDuplicateUiElements": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 duplicate extension ids after cleanup."
+        }
+      }
+    },
+    "chapters-list": {
+      "metrics": {
+        "initMs": {
+          "aggregate": "p95",
+          "max": 150,
+          "reason": "Baseline p95 32.2 ms on chapters fixture; headroom for CI scheduler jitter while catching blocking init regressions."
+        },
+        "domNodesDelta": {
+          "aggregate": "max",
+          "max": 8,
+          "reason": "Baseline max 5 nodes for two chapter buttons plus settings button; bounds extension DOM overhead on the list page."
+        },
+        "mutationBurstObserverCallbacks": {
+          "aggregate": "max",
+          "max": 12,
+          "reason": "Baseline 10 callbacks across 5 bursts and 2 body observers; 12 tolerates minor growth and catches extra always-on observers."
+        },
+        "mutationBurstTimerCallbacks": {
+          "aggregate": "max",
+          "max": 3,
+          "reason": "Baseline 2 executed debounce callbacks (one per observer) despite 5 bursts; 3 catches per-burst reinjection work."
+        },
+        "mutationBurstTimerSchedules": {
+          "aggregate": "max",
+          "max": 12,
+          "reason": "Baseline 10 timer schedules across 5 bursts and 2 observers; bounds debounce scheduling under DOM churn."
+        },
+        "mutationBurstApiRequests": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 API requests during DOM mutation burst; reinjection must not trigger network work."
+        },
+        "duplicateUiElements": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 duplicate remanga-ext ids after mutation bursts."
+        },
+        "cleanupDomNodesDelta": {
+          "aggregate": "max",
+          "max": 6,
+          "reason": "Baseline cleanup leaves 5 nodes (settings button plus two chapter buttons from a pending debounce on current main); +1 margin; tighten after #44 cleanup fixes."
+        },
+        "cleanupLiveObservers": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 live observers after cleanup."
+        },
+        "cleanupLiveListeners": {
+          "aggregate": "max",
+          "max": 14,
+          "reason": "Baseline max 13 live listeners on current main (3 settings-button listeners plus pending chapters debounce re-adding buttons); +1 margin; tighten after #44 cleanup fixes."
+        },
+        "cleanupActiveTimers": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 timers after cleanup settles."
+        },
+        "cleanupDuplicateUiElements": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 duplicate extension ids after cleanup."
+        }
+      }
+    },
+    "tooltip-hover-burst": {
+      "metrics": {
+        "initMs": {
+          "aggregate": "p95",
+          "max": 200,
+          "reason": "Baseline p95 63.3 ms on profile fixture; headroom for CI scheduling while catching blocking profile init regressions."
+        },
+        "tooltipVisibleMs": {
+          "aggregate": "p95",
+          "max": 650,
+          "reason": "Baseline p95 516.2 ms includes the intentional 500 ms hover delay; +~134 ms headroom rejects extra scheduled work and still catches slow DOM/API fixture path."
+        },
+        "maxTooltipElements": {
+          "aggregate": "max",
+          "max": 1,
+          "reason": "Baseline max 1 tooltip element; burst hovers must keep at most one tooltip in the DOM."
+        },
+        "tooltipDomNodesAdded": {
+          "aggregate": "max",
+          "max": 25,
+          "reason": "Baseline 18 nodes for the fixed tooltip markup; +~39% headroom for reviewed content growth and bounds DOM overhead."
+        },
+        "hoverBurstTimersScheduled": {
+          "aggregate": "max",
+          "max": 32,
+          "reason": "Baseline 31 schedules (30 hover events debounced to one plus one observer debounce triggered by tooltip DOM); +1 margin bounds per-event timer proliferation."
+        },
+        "hoverBurstTimersExecuted": {
+          "aggregate": "max",
+          "max": 2,
+          "reason": "Baseline 1 executed hover timer for 30 rapid events; 2 allows one unrelated debounce and rejects executing per-event timers."
+        },
+        "hoverBurstApiRequests": {
+          "aggregate": "max",
+          "max": 1,
+          "reason": "Baseline 1 API request for the burst (only the last hovered user); rejects request fan-out from rapid hovers."
+        },
+        "tooltipNodesAfterMouseOut": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 tooltip nodes after mouseout fade-out completes."
+        },
+        "duplicateUiElements": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 duplicate remanga-ext ids after tooltip burst and cleanup."
+        },
+        "cleanupDomNodesDelta": {
+          "aggregate": "max",
+          "max": 4,
+          "reason": "Baseline cleanup leaves 3 nodes (persistent settings button); +1 margin catches leftover tooltip/profile DOM."
+        },
+        "cleanupLiveObservers": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 live observers after cleanup."
+        },
+        "cleanupLiveListeners": {
+          "aggregate": "max",
+          "max": 5,
+          "reason": "Baseline 3 live listeners remain on the persistent settings button; 5 rejects leaked document mouseover/mouseout listeners."
+        },
+        "cleanupActiveTimers": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 timers after cleanup settles (including tooltip fade-out)."
+        },
+        "cleanupDuplicateUiElements": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 duplicate extension ids after cleanup."
+        }
+      }
+    },
+    "settings-open-close": {
+      "metrics": {
+        "initMs": {
+          "aggregate": "p95",
+          "max": 150,
+          "reason": "Baseline p95 37.3 ms on chapters fixture before settings cycles; headroom for CI scheduling while catching blocking init."
+        },
+        "openMs": {
+          "aggregate": "p95",
+          "max": 25,
+          "reason": "Baseline p95 3.6 ms for synchronous settings render across 70 opens; ~7x headroom for CI CPU jitter still catches order-of-magnitude regressions."
+        },
+        "settingsOpenDomNodes": {
+          "aggregate": "max",
+          "max": 100,
+          "reason": "Baseline max 80 added DOM nodes for the settings modal; 100 allows ~25% reviewed content growth and rejects duplicated render trees."
+        },
+        "maxSettingsPages": {
+          "aggregate": "max",
+          "max": 1,
+          "reason": "Baseline 1 settings page mounted at a time; repeated open/close must not stack modals."
+        },
+        "openCloseDomNodesDelta": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 DOM growth after 10 open/close cycles."
+        },
+        "openCloseObserverDelta": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 observer growth after 10 open/close cycles."
+        },
+        "duplicateUiElements": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 duplicate remanga-ext ids after repeated settings open/close."
+        },
+        "cleanupDomNodesDelta": {
+          "aggregate": "max",
+          "max": 6,
+          "reason": "Baseline cleanup leaves 5 nodes (persistent settings button plus pending chapters debounce on current main); +1 margin; tighten after #44 cleanup fixes."
+        },
+        "cleanupLiveObservers": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 live observers after cleanup."
+        },
+        "cleanupLiveListeners": {
+          "aggregate": "max",
+          "max": 14,
+          "reason": "Baseline max 13 live listeners on current main (3 settings-button listeners plus pending chapters debounce); +1 margin; tighten after #44 cleanup fixes."
+        },
+        "cleanupActiveTimers": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 timers after cleanup settles."
+        },
+        "cleanupDuplicateUiElements": {
+          "aggregate": "max",
+          "max": 0,
+          "reason": "Baseline 0 duplicate extension ids after cleanup."
+        }
+      }
+    }
+  }
+}
