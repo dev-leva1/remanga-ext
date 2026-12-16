@@ -4,25 +4,42 @@
 
 ## Окружение
 
-Для локальной работы используйте поддерживаемый Node.js LTS и npm. Исторический минимальный ориентир проекта — Node.js 18+, npm 9+; не используйте неподдерживаемую версию Node.js для публичного развёртывания. Для браузерной проверки нужен менеджер userscript. Feedback-bot требует собственных зависимостей, PostgreSQL и тестового Telegram-бота.
+Для локальной работы требуется Node.js 24+ (см. `engines.node`) и npm. CI проверяет userscript и feedback-bot на двух версиях Node.js: 26 (Active LTS) и 24 (Maintenance LTS). Для браузерной проверки нужен менеджер userscript. Feedback-bot требует собственных зависимостей, PostgreSQL и тестового Telegram-бота.
 
 ```bash
 git clone https://github.com/dev-leva1/remanga-ext.git
 cd remanga-ext
 npm ci
+npm --prefix feedback-bot ci
 npm run lint
+npm test
+npm run test:bot
 npm run build
+git diff --exit-code -- dist
 node --check dist/remanga-extension.user.js
+npm audit --audit-level=low
+npm --prefix feedback-bot audit --audit-level=low
+docker build -t remanga-feedback-bot-ci feedback-bot
 ```
 
 | Команда | Назначение |
 | --- | --- |
-| `npm run build` | Сборка userscript |
+| `npm ci` | Установка зависимостей из `package-lock.json` |
+| `npm --prefix feedback-bot ci` | Установка зависимостей feedback-bot из его lockfile |
+| `npm run build` | Сборка userscript в `dist/remanga-extension.user.js` |
 | `npm run build:userscript` | Альтернативная команда сборки userscript |
-| `npm run lint` | ESLint для src |
+| `npm run dev` | Сборка и подсказка об установке в Tampermonkey |
+| `npm run lint` | ESLint для всего репозитория (userscript, бот, тесты, скрипты) |
 | `npm run lint:fix` | Автоисправление ESLint; проверяйте diff |
+| `npm test` | Unit-тесты userscript, сборщика и release-notes (`node:test`) |
+| `npm run test:bot` | Unit-тесты feedback-bot (`npm --prefix feedback-bot test`) |
+| `node --check dist/remanga-extension.user.js` | Проверка синтаксиса собранного userscript |
+| `git diff --exit-code -- dist` | Проверка воспроизводимости сборки (dist не расходится с исходниками) |
+| `npm audit --audit-level=low` | Аудит зависимостей корня (любая уязвимость — ошибка) |
+| `npm --prefix feedback-bot audit --audit-level=low` | Аудит зависимостей feedback-bot |
+| `docker build -t remanga-feedback-bot-ci feedback-bot` | Проверка сборки Docker-образа бота |
 
-Сборщик `build.js` объединяет исходники по манифесту и формирует заголовок userscript из версии и CHANGELOG. Результат: `dist/remanga-extension.user.js`. Не вносите исправления только в dist.
+Сборщик `build.js` объединяет исходники по манифесту и формирует заголовок userscript из версии и CHANGELOG. Результат: `dist/remanga-extension.user.js`. Не вносите исправления вручную в `dist/`.
 
 ## Структура
 
@@ -34,19 +51,34 @@ node --check dist/remanga-extension.user.js
 | `src/ui/` | Настройки, уведомления, обратная связь, стили |
 | `src/utils/` | Валидация, DOM, логирование, changelog |
 | `feedback-bot/` | Отдельный Telegram-сервис |
+| `test/`, `feedback-bot/test/` | Unit-тесты на `node:test` |
+| `scripts/` | Вспомогательные скрипты (извлечение release notes) |
 | `dist/` | Собранный userscript и логотип |
 | `docs/` | Документация |
 
+## CI-проверки
+
+Workflow `.github/workflows/ci.yml` запускается на pull request, push в `main`, merge queue и вызывается из release workflow. Обязательные проверки для `main`:
+
+- `verify-26` и `verify-24` — матрица Node 26/24: `npm ci`, `npm run lint`, сборка с проверкой `git diff --exit-code -- dist`, `node --check`, `npm test`, установка и тесты feedback-bot, оба `npm audit --audit-level=low`.
+- `gitleaks` — поиск секретов в git-истории с `.gitleaks.toml`.
+- `workflow-security` — `actionlint` и `zizmor` для файлов GitHub Actions.
+- `links` — проверка markdown-ссылок через lychee.
+- `dependency-review` — проверка новых зависимостей в PR (блокирует уязвимости severity `low` и выше).
+- `codeql` — анализ `javascript-typescript` с `security-extended` в отдельном workflow `.github/workflows/codeql.yml` (PR, push в `main`, еженедельное расписание).
+
+Локально воспроизводите релевантные проверки перед PR: lint, тесты userscript и feedback-bot, сборку с проверкой воспроизводимости `dist`, проверку синтаксиса, audit и Docker build бота.
+
 ## Проверки
 
-Запустите сборку, lint и проверку синтаксиса. Убедитесь, что изменения сгенерированных файлов ожидаемы:
+Запустите автоматические проверки выше. Убедитесь, что изменения сгенерированных файлов ожидаемы:
 
 ```bash
 git diff --stat
 git diff --check
 ```
 
-Вручную установите локально собранный файл в тестовый профиль браузера. Используйте собственный аккаунт, ограниченный набор глав и допустимые правилами сайта действия.
+Автоматические проверки не заменяют ручную smoke-проверку. Вручную установите локально собранный файл в тестовый профиль браузера. Используйте собственный аккаунт, ограниченный набор глав и допустимые правилами сайта действия.
 
 - [ ] Настройки открываются, сохраняются и сбрасываются без обязательной перезагрузки.
 - [ ] SPA-переходы не оставляют старые overlay, observers и дублирующиеся кнопки.
@@ -64,8 +96,8 @@ localStorage.setItem('remanga_ext_debug', 'true');
 
 После проверки выключите её: `localStorage.removeItem('remanga_ext_debug')`. Не публикуйте логи, содержащие токены или данные пользователей.
 
-В корневом package.json нет команды автоматизированного тестового набора; не подменяйте runtime smoke-проверку успешным lint. В PR перечисляйте фактически выполненные проверки.
+В PR перечисляйте фактически выполненные автоматические и ручные проверки.
 
 ## Выпуск
 
-Порядок изменения версии, сборки, публикации GitHub Release описан в [RELEASE.md](RELEASE.md). Для изменений бота используйте [его руководство](../feedback-bot/README.md).
+Релиз запускается тегом `vX.Y.Z`: release workflow прогоняет CI, проверяет версии, пересобирает `dist/`, формирует release notes из `CHANGELOG.md`, checksum и provenance attestation, затем публикует GitHub Release с assets. Порядок подготовки версии, тега и проверки релиза описан в [RELEASE.md](RELEASE.md). Для изменений бота используйте [его руководство](../feedback-bot/README.md).

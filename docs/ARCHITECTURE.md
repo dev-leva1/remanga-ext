@@ -91,10 +91,11 @@ Singleton-менеджер статистики:
 Проверка обновлений userscript:
 - учитывает настройку `autoUpdateEnabled`;
 - проверяет обновления с интервалом (`checkInterval`);
-- получает собранный userscript через GitHub Raw из `main`; URL централизован в `build.js` и подставляется в метаданные и runtime;
+- получает собранный userscript из asset `remanga-extension.user.js` последнего стабильного GitHub Release (`https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js`); URL централизован в `build.js` и подставляется в метаданные и runtime;
+- использует `GM.xmlHttpRequest` с разрешёнными `@connect github.com` и `@connect githubusercontent.com` (GitHub редиректит скачивание на `release-assets.githubusercontent.com`);
 - сравнивает локальную и удалённую версии через `changelog-parser`;
 - показывает модальное окно с changelog;
-- запускает обновление переходом на URL скрипта.
+- запускает обновление переходом на URL релиза.
 
 ### 2.5 NavigationCoordinator
 

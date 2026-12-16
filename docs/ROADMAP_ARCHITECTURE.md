@@ -109,7 +109,7 @@ icon: `
 
 ### SettingsPanel.js - Замена на ссылку
 - Удалить модальное окно (методы show, createPanel, etc.)
-- Заменить button на <a href="/extension-settings">
+- Заменить button на `<a href="/extension-settings">`
 - Добавить перехват клика для SPA навигации
 
 ### main.js - Интеграция
