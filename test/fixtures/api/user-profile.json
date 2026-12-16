@@ -1,0 +1,14 @@
+{
+  "id": 2001,
+  "username": "demo_user",
+  "avatar": {
+    "high": "/media/demo/avatar-high.png",
+    "low": "/media/demo/avatar-low.png"
+  },
+  "level": 3,
+  "chapters_read": 42,
+  "main_club": {
+    "name": "Demo Club"
+  },
+  "is_online": true
+}
