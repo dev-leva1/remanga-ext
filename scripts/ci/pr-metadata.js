@@ -6,6 +6,7 @@ const COMMIT_PATTERN = /^[0-9a-f]{40}$/i;
 const REPORT_MARKER = '<!-- remanga-ext:pr-report:v1 -->';
 const BOT_LOGIN = 'github-actions[bot]';
 const RISK_RULES_VERSION = 1;
+const RISK_LEVELS = ['none', 'high'];
 const TEST_DECLARATION_PATTERN = /^\s*(?:await\s+)?(?:test|it|describe)(?:\.(?:only|skip|todo|concurrent))*\s*\(/;
 const TEST_SCOPE_PATTERN = /^(?:test|feedback-bot\/test)\//;
 const FIXTURE_PATH_PATTERN = /(?:^|\/)fixtures\//i;
@@ -65,7 +66,7 @@ const SIZE_THRESHOLDS = SIZE_LABEL_DEFINITIONS.map(({ name, min, max }) => ({ na
 
 const HIGH_RISK_LABEL_DEFINITION = {
   name: 'high-risk',
-  color: 'b60205',
+  color: 'a40e26',
   description: 'Advisory: touches high-risk paths (heuristic, not a security audit)'
 };
 
@@ -196,8 +197,12 @@ const COMPONENT_PATTERNS = [
   ['build', /^(?:build\.js|package\.json|eslint\.config\.js)$/i]
 ];
 
+function normalizePath(filePath) {
+  return filePath.replace(/\\/g, '/');
+}
+
 function componentForPath(filePath) {
-  const normalized = filePath.replace(/\\/g, '/');
+  const normalized = normalizePath(filePath);
   const match = COMPONENT_PATTERNS.find(([, pattern]) => pattern.test(normalized));
   return match ? match[0] : 'other';
 }
@@ -286,7 +291,7 @@ function analyzePullRequestRisk(files) {
       }
       const paths = [file.filename, file.previousFilename]
         .filter(Boolean)
-        .map(value => value.replace(/\\/g, '/'));
+        .map(normalizePath);
       const matches = paths.filter(value => rule.patterns.some(pattern => pattern.test(value)));
       if (matches.length > 0) {
         matchedFiles += 1;
@@ -416,14 +421,18 @@ function isManagedSizeLabel(label) {
   return typeof label === 'string' && label.startsWith('size:');
 }
 
+function normalizeExistingLabels(existingLabels) {
+  return Array.isArray(existingLabels)
+    ? existingLabels.filter(label => typeof label === 'string')
+    : [];
+}
+
 function planSizeLabelChanges(existingLabels, desiredLabel) {
   if (desiredLabel !== null && !SIZE_LABEL_DEFINITIONS.some(({ name }) => name === desiredLabel)) {
     throw new Error(`Unknown size label '${desiredLabel}'`);
   }
 
-  const labels = Array.isArray(existingLabels)
-    ? existingLabels.filter(label => typeof label === 'string')
-    : [];
+  const labels = normalizeExistingLabels(existingLabels);
   const managed = [...new Set(labels.filter(isManagedSizeLabel))].sort();
   const preserved = [...new Set(labels.filter(label => !isManagedSizeLabel(label)))].sort();
   const add = desiredLabel && !managed.includes(desiredLabel) ? [desiredLabel] : [];
@@ -438,24 +447,36 @@ function planSizeLabelChanges(existingLabels, desiredLabel) {
   };
 }
 
-// high-risk is add-only: the maintainer removes it manually after review, so neutral PRs never clear it.
-function planHighRiskLabelChanges(existingLabels, risk) {
-  if (!risk || !['high', 'none'].includes(risk.level)) {
+function validateRiskResult(risk) {
+  if (!risk || typeof risk !== 'object' || Array.isArray(risk) || !RISK_LEVELS.includes(risk.level)) {
     throw new Error('Risk analysis result is missing or malformed');
   }
+  if (!Array.isArray(risk.reasons)) {
+    throw new Error('Risk analysis result is missing reasons');
+  }
+  for (const reason of risk.reasons) {
+    const pathsValid = Array.isArray(reason?.paths) &&
+      reason.paths.every(value => typeof value === 'string' && value.length > 0);
+    if (!reason || typeof reason !== 'object' || Array.isArray(reason) ||
+      typeof reason.code !== 'string' || reason.code.length === 0 ||
+      typeof reason.label !== 'string' || reason.label.length === 0 ||
+      !Number.isInteger(reason.files) || reason.files < 1 || !pathsValid) {
+      throw new Error('Risk analysis result contains a malformed reason');
+    }
+  }
+  if ((risk.level === 'high') !== (risk.reasons.length > 0)) {
+    throw new Error('Risk analysis result has an inconsistent level');
+  }
+}
 
-  const labels = Array.isArray(existingLabels)
-    ? existingLabels.filter(label => typeof label === 'string')
-    : [];
+// high-risk is add-only: the maintainer removes it manually after review, so neutral PRs never clear it.
+function planHighRiskLabelChanges(existingLabels, risk) {
+  validateRiskResult(risk);
+  const labels = normalizeExistingLabels(existingLabels);
   const hasHighRisk = labels.some(label => label.toLowerCase() === HIGH_RISK_LABEL_DEFINITION.name.toLowerCase());
-  const desiredLabel = risk.level === 'high' ? HIGH_RISK_LABEL_DEFINITION.name : null;
-  const add = desiredLabel && !hasHighRisk ? [desiredLabel] : [];
-
+  const add = risk.level === 'high' && !hasHighRisk ? [HIGH_RISK_LABEL_DEFINITION.name] : [];
   return {
-    desiredLabel,
     add,
-    remove: [],
-    preserved: [...new Set(labels)].sort(),
     changed: add.length > 0
   };
 }
@@ -466,7 +487,6 @@ function planMetadataLabelChanges(existingLabels, analysis) {
   const add = [...new Set([...sizePlan.add, ...riskPlan.add])];
   return {
     desiredLabel: sizePlan.desiredLabel,
-    desiredRiskLabel: riskPlan.desiredLabel,
     add,
     remove: sizePlan.remove,
     preserved: sizePlan.preserved,
@@ -481,13 +501,29 @@ function formatSigned(value) {
   return String(value);
 }
 
+function formatReportPath(path) {
+  const safe = [...path]
+    .map(char => {
+      const code = char.charCodeAt(0);
+      return code < 32 || code === 127 ? ' ' : char;
+    })
+    .join('')
+    .replace(/`/g, "'");
+  return `\`${safe}\``;
+}
+
 function renderPullRequestReport(analysis) {
   const testDelta = analysis.testDelta;
   const size = analysis.size;
   const risk = analysis.risk;
   const sizeText = `${size.label || 'unrated'} (${size.lines} meaningful line${size.lines === 1 ? '' : 's'}; basis: ${size.basis}; zero noise: ${size.zeroNoise ? 'yes' : 'no'})`;
+  const formatRiskReason = reason => {
+    const filesText = `${reason.files} file${reason.files === 1 ? '' : 's'}`;
+    const pathsText = reason.paths.length > 0 ? `: ${reason.paths.map(formatReportPath).join(', ')}` : '';
+    return `${reason.label} (${reason.code}, ${filesText}${pathsText})`;
+  };
   const riskText = risk.level === 'high'
-    ? `high — ${risk.reasons.map(reason => `${reason.label} (${reason.code}, ${reason.files} file${reason.files === 1 ? '' : 's'})`).join('; ')}`
+    ? `high — ${risk.reasons.map(formatRiskReason).join('; ')}`
     : 'none';
   const testDeltaText = testDelta.partial
     ? `unknown (partial patch; visible +${testDelta.added} / -${testDelta.removed} / net ${formatSigned(testDelta.net)}; missing patch: ${testDelta.missingPatchFiles}; declarations only, not coverage)`

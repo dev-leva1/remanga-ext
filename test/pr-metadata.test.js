@@ -684,6 +684,18 @@ test('risk classifier uses versioned rules and ignores generated-only diffs', ()
   assert.equal(renamedHighRisk.risk.level, 'high');
   assert.deepEqual(renamedHighRisk.risk.reasons[0].paths, ['src/core/ApiClient.js']);
 
+  const automation = analyzePullRequestFiles([
+    file('src/features/ChapterManager.js', 2, 1),
+    file('src/features/AutoCommenter.js', 1, 0),
+    file('src/features/GuildHighlighter.js', 100, 0)
+  ]);
+  assert.equal(automation.risk.level, 'high');
+  assert.deepEqual(automation.risk.reasons.map(reason => reason.code), ['automation-concurrency']);
+  assert.deepEqual(automation.risk.reasons[0].paths, [
+    'src/features/AutoCommenter.js',
+    'src/features/ChapterManager.js'
+  ]);
+
   const generatedOnly = analyzePullRequestFiles([
     file('dist/remanga-extension.user.js', 100, 50),
     file('package-lock.json', 100, 50)
@@ -711,26 +723,45 @@ test('high-risk label plan is add-only and never removes manual labels', () => {
   assert.match(HIGH_RISK_LABEL_DEFINITION.color, /^[0-9a-f]{6}$/);
   assert.match(HIGH_RISK_LABEL_DEFINITION.description, /not a security audit/i);
 
-  const add = planHighRiskLabelChanges(['enhancement', 'size:M'], { level: 'high' });
+  const highRisk = {
+    level: 'high',
+    reasons: [{
+      code: 'api-auth',
+      label: 'API/Auth/Credentials',
+      files: 1,
+      paths: ['src/core/ApiClient.js']
+    }]
+  };
+  const neutralRisk = { level: 'none', reasons: [] };
+
+  const add = planHighRiskLabelChanges(['enhancement', 'size:M'], highRisk);
   assert.deepEqual(add.add, ['high-risk']);
-  assert.deepEqual(add.remove, []);
-  assert.deepEqual(add.preserved, ['enhancement', 'size:M']);
   assert.equal(add.changed, true);
 
-  const alreadyPresent = planHighRiskLabelChanges(['enhancement', 'high-risk'], { level: 'high' });
+  const alreadyPresent = planHighRiskLabelChanges(['enhancement', 'high-risk'], highRisk);
   assert.deepEqual(alreadyPresent.add, []);
-  assert.deepEqual(alreadyPresent.remove, []);
   assert.equal(alreadyPresent.changed, false);
 
-  const manualOnNeutral = planHighRiskLabelChanges(['enhancement', 'high-risk'], { level: 'none' });
+  const manualOnNeutral = planHighRiskLabelChanges(['enhancement', 'high-risk'], neutralRisk);
   assert.deepEqual(manualOnNeutral.add, []);
-  assert.deepEqual(manualOnNeutral.remove, []);
-  assert.deepEqual(manualOnNeutral.preserved, ['enhancement', 'high-risk']);
   assert.equal(manualOnNeutral.changed, false);
+
+  assert.throws(
+    () => planHighRiskLabelChanges([], { level: 'high' }),
+    /missing reasons/
+  );
+  assert.throws(
+    () => planHighRiskLabelChanges([], { level: 'high', reasons: [{ code: 'api-auth' }] }),
+    /malformed reason/
+  );
+  assert.throws(
+    () => planHighRiskLabelChanges([], { level: 'none', reasons: highRisk.reasons }),
+    /inconsistent level/
+  );
 
   const combined = planMetadataLabelChanges(
     ['enhancement', 'size:XS'],
-    { size: { label: 'size:M' }, risk: { level: 'high' } }
+    { size: { label: 'size:M' }, risk: highRisk }
   );
   assert.deepEqual(combined.add, ['size:M', 'high-risk']);
   assert.deepEqual(combined.remove, ['size:XS']);
@@ -885,7 +916,7 @@ test('report output snapshot includes marker, categories, components, size, test
     '> Advisory report, not a merge gate. Generated from trusted GitHub metadata; no PR code executed.',
     '',
     '**Size:** size:XS (6 meaningful lines; basis: production; zero noise: no)',
-    '**Risk:** high — API/Auth/Credentials (api-auth, 1 file); Storage/Migrations (storage-migrations, 1 file); Feedback-bot DB/Security (bot-db-security, 1 file) (rules v1)',
+    '**Risk:** high — API/Auth/Credentials (api-auth, 1 file: `src/core/ApiClient.js`); Storage/Migrations (storage-migrations, 1 file: `feedback-bot/src/database/migrations/001_add.sql`); Feedback-bot DB/Security (bot-db-security, 1 file: `feedback-bot/src/database/migrations/001_add.sql`) (rules v1)',
     '**Test delta:** +2 / -1 / net +1 (declarations only, not coverage)',
     '',
     '### Categories',
