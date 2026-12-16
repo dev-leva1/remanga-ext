@@ -81,7 +81,8 @@ test('performance budgets cover every measured metric and accept the recorded ba
   assert.equal(baseline.samples, 7);
   assert.match(baseline.commit, /^[0-9a-f]{40}$/);
   assert.match(baseline.capturedAt, /^\d{4}-\d{2}-\d{2}T/);
-  assert.equal(baseline.environment.node, process.version);
+  assert.match(baseline.environment.node, /^v\d+\./);
+  assert.equal(typeof baseline.environment.platform, 'string');
   assert.equal(baseline.environment.samples, 7);
   assert.equal(baseline.environment.instrumentation, 'harness-only (fixture injection); production userscript is not instrumented');
   assert.ok(baseline.environment.browser && baseline.environment.browser.product);

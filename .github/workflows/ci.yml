@@ -75,6 +75,7 @@ jobs:
     name: performance-report
     if: github.event_name != 'workflow_call'
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     # Advisory report-only: over-budget metrics exit 0; missing data/harness errors fail visibly.
     permissions:
       contents: read

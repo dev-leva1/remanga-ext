@@ -562,6 +562,7 @@ function formatDelta(value, suffix = '') {
 
 function formatCell(value) {
   return String(value)
+    .replace(/\\/g, '\\\\')
     .replace(/\r?\n/g, '<br>')
     .replace(/\|/g, '\\|');
 }

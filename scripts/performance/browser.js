@@ -128,11 +128,31 @@ function startFixtureServer() {
         server,
         baseUrl: `http://127.0.0.1:${address.port}`,
         close() {
-          return new Promise(done => server.close(done));
+          return new Promise(done => {
+            server.close(() => done());
+            if (typeof server.closeAllConnections === 'function') {
+              server.closeAllConnections();
+            }
+          });
         }
       });
     });
   });
+}
+
+function probeBrowser(candidate) {
+  // A wrapper such as an Ubuntu snap stub can hang on --version; never block CI indefinitely.
+  const probe = spawnSync(candidate, ['--version'], {
+    encoding: 'utf8',
+    timeout: 5000
+  });
+  if (probe.error && probe.error.code === 'ETIMEDOUT') {
+    return { timedOut: true, version: null };
+  }
+  if (probe.status === 0) {
+    return { timedOut: false, version: (probe.stdout || '').trim() };
+  }
+  return { timedOut: false, version: null };
 }
 
 function findBrowser() {
@@ -142,26 +162,30 @@ function findBrowser() {
     if (!candidate) {
       continue;
     }
-    const probe = spawnSync(candidate, ['--version'], { encoding: 'utf8' });
-    if (probe.status === 0) {
-      return { path: candidate, version: probe.stdout.trim() };
+    const probe = probeBrowser(candidate);
+    if (probe.timedOut) {
+      throw new Error(`Браузер из ${name} не ответил на --version за 5с: ${candidate}`);
+    }
+    if (probe.version !== null) {
+      return { path: candidate, version: probe.version };
     }
     throw new Error(`Браузер из ${name} недоступен: ${candidate}`);
   }
 
   const candidates = [
-    'chromium',
-    'chromium-browser',
     'google-chrome',
     'google-chrome-stable',
-    '/usr/bin/chromium',
-    '/usr/bin/google-chrome'
+    '/usr/bin/google-chrome',
+    'chromium',
+    'chromium-browser',
+    '/usr/bin/chromium'
   ];
   for (const candidate of candidates) {
-    const probe = spawnSync(candidate, ['--version'], { encoding: 'utf8' });
-    if (probe.status === 0) {
-      return { path: candidate, version: probe.stdout.trim() };
+    const probe = probeBrowser(candidate);
+    if (probe.timedOut || probe.version === null) {
+      continue;
     }
+    return { path: candidate, version: probe.version };
   }
 
   throw new Error('Не найден Chromium/Chrome для performance harness; задайте CHROME_BIN');
@@ -248,14 +272,29 @@ class CdpClient {
     }
   }
 
-  send(method, params = {}, sessionId) {
+  send(method, params = {}, sessionId, timeoutMs = 15000) {
     const id = ++this.nextId;
     const payload = { id, method, params };
     if (sessionId) {
       payload.sessionId = sessionId;
     }
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject, method });
+      const timer = setTimeout(() => {
+        if (this.pending.delete(id)) {
+          reject(new Error(`Таймаут CDP ${method} (${timeoutMs} ms)`));
+        }
+      }, timeoutMs);
+      this.pending.set(id, {
+        method,
+        resolve(value) {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        reject(error) {
+          clearTimeout(timer);
+          reject(error);
+        }
+      });
       this.ws.send(JSON.stringify(payload));
     });
   }
@@ -298,6 +337,7 @@ async function launchBrowser() {
     '--disable-renderer-backgrounding',
     '--disable-component-update',
     '--no-first-run',
+    '--no-proxy-server',
     '--window-size=800,600',
     '--remote-debugging-port=0',
     `--user-data-dir=${userDataDir}`,
