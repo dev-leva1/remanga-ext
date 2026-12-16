@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Remanga Enhanced
 // @namespace    remanga.ext
-// @version      1.8.1
+// @version      1.8.2
 // @description  Автоматизация действий на remanga.org: автолайк, массовая отметка глав
 // @author       dev-leva1
 // @match        https://remanga.org/*
@@ -20,6 +20,12 @@
 
 /**
  * CHANGELOG
+ *
+ * v1.8.2 - Исправление автокомментариев и CI/CD релизов
+ * - Исправлен API-эндпоинт автокомментариев (`API v3`)
+ * - Настроены строгие CI-проверки и tag-driven публикация GitHub Release
+ * - Установка и обновления переведены на asset последнего стабильного релиза
+ * - Добавлены unit-тесты userscript, сборщика и feedback-bot
  *
  * v1.8.1 - Установка и обновления через GitHub
  * - Установка и встроенная проверка обновлений используют userscript из репозитория GitHub
@@ -1003,7 +1009,7 @@ class Config {
    */
   export() {
     const exportData = {
-      version: '1.8.1',
+      version: '1.8.2',
       exportDate: new Date().toISOString(),
       settings: this.settings
     };
@@ -1472,7 +1478,7 @@ class UpdateChecker {
     this.config = config;
     this.notifications = notifications;
     this.updateURL = 'https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js';
-    this.currentVersion = '1.8.1';
+    this.currentVersion = '1.8.2';
     this.checkInterval = 12 * 60 * 60 * 1000;
     this.isChecking = false;
     this.modal = null;
@@ -2476,7 +2482,7 @@ class SettingsPage {
     this.notifications = notifications;
     this.statistics = statistics;
     this.container = null;
-    this.currentVersion = '1.8.1';
+    this.currentVersion = '1.8.2';
     this.activeTab = 'automation';
     this.controller = collaborators instanceof SettingsPageController
       ? collaborators
@@ -3598,7 +3604,7 @@ class FeedbackButton {
    * Получение версии расширения
    */
   getVersion() {
-    return '1.8.1'; // Заменяется при сборке
+    return '1.8.2'; // Заменяется при сборке
   }
 
   resolveBotUsername() {
