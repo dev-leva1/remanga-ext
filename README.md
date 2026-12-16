@@ -39,7 +39,7 @@
    | Firefox | [Tampermonkey](https://www.tampermonkey.net/) |
    | Safari | [Stay](https://apps.apple.com/us/app/stay-for-safari/id1591620171) |
 
-2. Откройте [файл установки](https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js) (или [последний релиз](https://github.com/dev-leva1/remanga-ext/releases/latest), если прямая ссылка ещё не активна) и подтвердите установку в менеджере.
+2. Откройте [файл установки](https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js) и подтвердите установку в менеджере.
 3. Перейдите на [remanga.org](https://remanga.org/), авторизуйтесь и откройте настройки расширения.
 
 Если установка не открылась автоматически, см. [руководство пользователя](docs/USER_GUIDE.md). Исторические версии доступны в [GitHub Releases](https://github.com/dev-leva1/remanga-ext/releases). Установка и проверка обновлений используют один и тот же userscript из последнего стабильного GitHub Release. Пользователям v1.8.1 и более ранних версий нужно один раз открыть новую ссылку установки и подтвердить обновление в менеджере userscript. Не удаляйте старый скрипт заранее: проверьте, что менеджер обновляет существующую установку. Целостность файла проверяется по `SHA256SUMS.txt` и attestation релиза — команды см. в [RELEASE.md](docs/RELEASE.md).
