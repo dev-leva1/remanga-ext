@@ -9,11 +9,12 @@
 // @grant        GM.setValue
 // @grant        GM.xmlHttpRequest
 // @connect      api.remanga.org
-// @connect      raw.githubusercontent.com
+// @connect      github.com
+// @connect      githubusercontent.com
 // @homepageURL  https://github.com/dev-leva1/remanga-ext
 // @supportURL   https://github.com/dev-leva1/remanga-ext/issues
-// @updateURL    https://raw.githubusercontent.com/dev-leva1/remanga-ext/main/dist/remanga-extension.user.js
-// @downloadURL  https://raw.githubusercontent.com/dev-leva1/remanga-ext/main/dist/remanga-extension.user.js
+// @updateURL    https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js
+// @downloadURL  https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js
 // @run-at       document-idle
 // ==/UserScript==
 
@@ -461,7 +462,7 @@ const domUtils = {
         if (data.props?.pageProps?.branch?.id) {
           return data.props.pageProps.branch.id;
         }
-      } catch (e) {
+      } catch {
         // Игнорируем ошибки парсинга
       }
     }
@@ -1036,7 +1037,7 @@ class Config {
       return true;
     } catch (error) {
       logger.error('Ошибка импорта настроек:', error);
-      throw new Error('Невалидный формат настроек');
+      throw new Error('Невалидный формат настроек', { cause: error });
     }
   }
 }
@@ -1303,7 +1304,7 @@ class ApiClient {
     try {
       return JSON.parse(response.responseText);
     } catch (error) {
-      throw new Error(`API вернул невалидный JSON: ${this.sanitizeResponseBody(response.responseText)}`);
+      throw new Error(`API вернул невалидный JSON: ${this.sanitizeResponseBody(response.responseText)}`, { cause: error });
     }
   }
 
@@ -1470,7 +1471,7 @@ class UpdateChecker {
   constructor(config, notifications) {
     this.config = config;
     this.notifications = notifications;
-    this.updateURL = 'https://raw.githubusercontent.com/dev-leva1/remanga-ext/main/dist/remanga-extension.user.js';
+    this.updateURL = 'https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js';
     this.currentVersion = '1.8.1';
     this.checkInterval = 12 * 60 * 60 * 1000;
     this.isChecking = false;
@@ -1633,7 +1634,7 @@ class UpdateChecker {
         font-size: 13px;
         color: #9ca3af;
       ">
-        ℹ️ После нажатия "Обновить" откроется файл userscript на GitHub.
+        ℹ️ После нажатия "Обновить" откроется файл userscript последнего релиза на GitHub.
         Подтвердите обновление в менеджере userscript.
       </div>
 
@@ -1781,7 +1782,7 @@ class Notifications {
   }
 
   cleanup() {
-    this.activeToasts.forEach((entry, key) => {
+    this.activeToasts.forEach(entry => {
       clearTimeout(entry.timeoutId);
       if (entry.toast.parentNode) {
         entry.toast.parentNode.removeChild(entry.toast);
@@ -5022,7 +5023,7 @@ class TitleCoverPreview {
         return null;
       }
       return url.toString();
-    } catch (error) {
+    } catch {
       logger.warn('Невалидный URL обложки:', value);
       return null;
     }

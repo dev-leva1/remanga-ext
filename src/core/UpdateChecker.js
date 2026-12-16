@@ -169,7 +169,7 @@ class UpdateChecker {
         font-size: 13px;
         color: #9ca3af;
       ">
-        ℹ️ После нажатия "Обновить" откроется файл userscript на GitHub.
+        ℹ️ После нажатия "Обновить" откроется файл userscript последнего релиза на GitHub.
         Подтвердите обновление в менеджере userscript.
       </div>
 

@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+# YOUR_TOKEN is a placeholder in docs/API_LIKES_ENDPOINT.md examples, not a credential.
+[allowlist]
+regexes = ['''YOUR_TOKEN''']

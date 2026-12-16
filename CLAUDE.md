@@ -8,15 +8,25 @@ Tampermonkey extension for remanga.org automation: chapter auto-like, bulk mark-
 
 ## Сборка и разработка
 
-```bash
-# РЎР±РѕСЂРєР° СЂР°СЃС€РёСЂРµРЅРёСЏ
-npm run build
+Требуется Node.js 24+ (CI: 26 Active LTS + 24 Maintenance LTS).
 
-# Р Р°Р·СЂР°Р±РѕС‚РєР° (СЃР±РѕСЂРєР° + РёРЅСЃС‚СЂСѓРєС†РёСЏ)
+```bash
+# Установка зависимостей
+npm ci
+npm --prefix feedback-bot ci
+
+# Проверки
+npm run lint
+npm test
+npm run test:bot
+npm run build
+node --check dist/remanga-extension.user.js
+
+# Разработка (сборка + инструкция)
 npm run dev
 ```
 
-Build output: `dist/remanga-extension.user.js` - ready Tampermonkey userscript.
+Build output: `dist/remanga-extension.user.js` - ready Tampermonkey userscript. CI (`.github/workflows/ci.yml`) runs lint, unit tests (userscript + feedback-bot), build reproducibility (`git diff --exit-code -- dist`), syntax check, feedback-bot Docker build, audit, gitleaks, workflow-security and links; CodeQL runs separately. Manual browser smoke checks remain required.
 
 ## Архитектура
 

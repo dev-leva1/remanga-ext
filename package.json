@@ -7,11 +7,18 @@
     "build": "node build.js",
     "build:userscript": "node build.js userscript",
     "dev": "node build.js && echo 'Готово! Установите dist/remanga-extension.user.js в Tampermonkey'",
-    "lint": "eslint src/**/*.js",
-    "lint:fix": "eslint src/**/*.js --fix"
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "test": "node --test test/*.test.js",
+    "test:bot": "npm --prefix feedback-bot test"
+  },
+  "engines": {
+    "node": ">=24"
   },
   "devDependencies": {
-    "eslint": "^8.57.0"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
   },
   "keywords": [
     "tampermonkey",

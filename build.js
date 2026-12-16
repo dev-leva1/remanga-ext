@@ -1,9 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 
+const UPDATE_URL = 'https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js';
 const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
 const version = packageJson.version;
-const updateURL = 'https://raw.githubusercontent.com/dev-leva1/remanga-ext/main/dist/remanga-extension.user.js';
 const changelogPath = path.join(__dirname, 'CHANGELOG.md');
 const changelogMarkdown = fs.readFileSync(changelogPath, 'utf8');
 
@@ -36,7 +36,8 @@ const files = [
   'src/main.js'
 ];
 
-const header = `// ==UserScript==
+function buildHeader() {
+  return `// ==UserScript==
 // @name         Remanga Enhanced
 // @namespace    remanga.ext
 // @version      ${version}
@@ -47,17 +48,19 @@ const header = `// ==UserScript==
 // @grant        GM.setValue
 // @grant        GM.xmlHttpRequest
 // @connect      api.remanga.org
-// @connect      ${updateURL.split('/')[2]}
+// @connect      github.com
+// @connect      githubusercontent.com
 // @homepageURL  https://github.com/dev-leva1/remanga-ext
 // @supportURL   https://github.com/dev-leva1/remanga-ext/issues
-// @updateURL    ${updateURL}
-// @downloadURL  ${updateURL}
+// @updateURL    ${UPDATE_URL}
+// @downloadURL  ${UPDATE_URL}
 // @run-at       document-idle
 // ==/UserScript==
 
 ${formatUserscriptChangelog(changelogMarkdown)}
 
 `;
+}
 
 function parseChangelogMarkdown(markdown) {
   const lines = markdown
@@ -155,7 +158,7 @@ function prepareSource(content) {
     .replace(/^export default .+$/gm, '')
     .replace(/^export .+$/gm, '')
     .replace(/__VERSION__/g, version)
-    .replace(/__UPDATE_URL__/g, updateURL);
+    .replace(/__UPDATE_URL__/g, UPDATE_URL);
 }
 
 function assertBalancedBraces(script) {
@@ -195,26 +198,27 @@ function smokeCheck(script) {
   assertExpectedClasses(script);
 }
 
-function buildUserscript() {
+function renderUserscript() {
   validateManifest();
 
-  console.log('🔨 Начало сборки userscript...\n');
-  console.log(`📌 Версия: ${version}\n`);
-
-  let output = header + '(function(){\n\'use strict\';\n';
+  let output = buildHeader() + '(function(){\n\'use strict\';\n';
 
   files.forEach(file => {
     const filePath = path.join(__dirname, file);
-
-    console.log(`📦 Добавление: ${file}`);
-
     const content = prepareSource(fs.readFileSync(filePath, 'utf8'));
     output += content + '\n';
   });
 
   output += '})();';
-
   smokeCheck(output);
+  return output;
+}
+
+function buildUserscript() {
+  console.log('🔨 Начало сборки userscript...\n');
+  console.log(`📌 Версия: ${version}\n`);
+
+  const output = renderUserscript();
 
   const distDir = path.join(__dirname, 'dist');
   if (!fs.existsSync(distDir)) {
@@ -246,9 +250,21 @@ function run() {
   throw new Error(`Unknown build command: ${command}`);
 }
 
-try {
-  run();
-} catch (error) {
-  console.error(`❌ ${error.message}`);
-  process.exit(1);
+module.exports = {
+  UPDATE_URL,
+  parseChangelogMarkdown,
+  formatUserscriptChangelog,
+  renderUserscript,
+  validateManifest,
+  prepareSource,
+  smokeCheck
+};
+
+if (require.main === module) {
+  try {
+    run();
+  } catch (error) {
+    console.error(`❌ ${error.message}`);
+    process.exit(1);
+  }
 }

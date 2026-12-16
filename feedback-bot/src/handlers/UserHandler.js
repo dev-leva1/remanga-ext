@@ -102,7 +102,6 @@ class UserHandler {
    */
   async handleCallback(ctx) {
     try {
-      const userId = ctx.from.id;
       const data = ctx.callbackQuery.data;
 
       if (data.startsWith('feedback_type_')) {
@@ -316,7 +315,7 @@ class UserHandler {
 
       return validators.validateDeepLinkContext(parsed);
     } catch (error) {
-      throw new Error('Невалидный контекст');
+      throw new Error('Невалидный контекст', { cause: error });
     }
   }
 

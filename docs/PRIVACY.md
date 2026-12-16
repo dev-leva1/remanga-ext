@@ -14,7 +14,7 @@
 | Cookie `token` ReManga | Извлекается API-клиентом для авторизации запросов к api.remanga.org от имени пользователя |
 | `localStorage` | Флаг локальной отладки `remanga_ext_debug` |
 
-В заголовке userscript разрешены подключения к `api.remanga.org` и `raw.githubusercontent.com`. Последний используется для получения собранного userscript и проверки версии. Исходники API-клиента и механизма обновлений: [ApiClient.js](../src/core/ApiClient.js), [UpdateChecker.js](../src/core/UpdateChecker.js).
+В заголовке userscript разрешены подключения (`@connect`) к `api.remanga.org`, `github.com` и `githubusercontent.com`. GitHub используется для получения собранного userscript последнего релиза и проверки версии: `https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js`. Запрос проходит через редирект GitHub на `release-assets.githubusercontent.com` (поддомен `githubusercontent.com`), поэтому разрешены оба хоста. Исходники API-клиента и механизма обновлений: [ApiClient.js](../src/core/ApiClient.js), [UpdateChecker.js](../src/core/UpdateChecker.js).
 
 Автоматизация изменяет состояние аккаунта (лайки, отметки прочитанного, комментарии) через API ReManga. Операции выполняются в соответствии с включёнными функциями и действиями пользователя. Не передавайте токены другим людям и не публикуйте сырые отладочные данные.
 
