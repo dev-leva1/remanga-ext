@@ -37,10 +37,10 @@ test('renderUserscript формирует метаданные userscript-заг
   assert.ok(header.split('\n').includes(`// @version      ${pkg.version}`));
   assert.match(header, new RegExp(`^// @updateURL\\s+${EXPECTED_UPDATE_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
   assert.match(header, new RegExp(`^// @downloadURL\\s+${EXPECTED_UPDATE_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'));
-  assert.match(header, /^\/\/ @connect\s+api\.remanga\.org$/m);
-  assert.match(header, /^\/\/ @connect\s+github\.com$/m);
-  assert.match(header, /^\/\/ @connect\s+githubusercontent\.com$/m);
-  assert.doesNotMatch(header, /raw\.githubusercontent\.com/);
+  const connectHosts = header.split('\n')
+    .filter(line => line.startsWith('// @connect '))
+    .map(line => line.trim().split(/\s+/).pop());
+  assert.deepEqual(connectHosts, ['api.remanga.org', 'github.com', 'githubusercontent.com']);
 });
 
 test('renderUserscript включает changelog текущей версии', () => {
