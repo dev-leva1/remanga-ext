@@ -61,6 +61,9 @@ jobs:
       - name: Test feedback-bot
         run: npm run test:bot
 
+      - name: Build feedback-bot image
+        run: docker build -t remanga-feedback-bot-ci feedback-bot
+
       - name: Audit userscript dependencies
         run: npm audit --audit-level=low
 
