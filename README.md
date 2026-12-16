@@ -10,7 +10,7 @@
     <a href="https://github.com/dev-leva1/remanga-ext/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/dev-leva1/remanga-ext?style=flat-square"></a>
   </p>
   <p>
-    <a href="https://github.com/dev-leva1/remanga-ext/releases/latest"><strong>Установить userscript</strong></a> ·
+    <a href="https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js"><strong>Установить userscript</strong></a> ·
     <a href="https://github.com/dev-leva1/remanga-ext/releases">Релизы</a> ·
     <a href="docs/README.md">Документация</a> ·
     <a href="README.en.md">English</a>
@@ -39,7 +39,7 @@
    | Firefox | [Tampermonkey](https://www.tampermonkey.net/) |
    | Safari | [Stay](https://apps.apple.com/us/app/stay-for-safari/id1591620171) |
 
-2. Откройте [последний релиз](https://github.com/dev-leva1/remanga-ext/releases/latest) и установите asset `remanga-extension.user.js`, подтвердив установку в менеджере. Прямая ссылка на скачивание: `https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js`.
+2. Откройте [файл установки](https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js) (или [последний релиз](https://github.com/dev-leva1/remanga-ext/releases/latest), если прямая ссылка ещё не активна) и подтвердите установку в менеджере.
 3. Перейдите на [remanga.org](https://remanga.org/), авторизуйтесь и откройте настройки расширения.
 
 Если установка не открылась автоматически, см. [руководство пользователя](docs/USER_GUIDE.md). Исторические версии доступны в [GitHub Releases](https://github.com/dev-leva1/remanga-ext/releases). Установка и проверка обновлений используют один и тот же userscript из последнего стабильного GitHub Release. Текущий релиз v1.8.1 не содержит загруженных assets, поэтому прямая ссылка начнёт работать только после публикации следующего релиза. Пользователям v1.8.1 и более ранних версий после выхода нового релиза нужно один раз открыть новую ссылку установки и подтвердить обновление в менеджере userscript. Не удаляйте старый скрипт заранее: проверьте, что менеджер обновляет существующую установку. Целостность файла проверяется по `SHA256SUMS.txt` и attestation релиза — команды см. в [RELEASE.md](docs/RELEASE.md).

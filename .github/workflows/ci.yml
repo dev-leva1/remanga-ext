@@ -134,7 +134,12 @@ jobs:
         with:
           lycheeVersion: v0.24.2
           # GitHub-hosted runners receive 403 from remanga.org (bot protection); local checks cover that host.
-          args: --no-progress --max-retries 2 --timeout 20 --exclude '^https://remanga\.org' './**/*.md'
+          # The direct latest-asset URL returns 404 until the first release with assets; remove that exclusion after publishing it.
+          args: >-
+            --no-progress --max-retries 2 --timeout 20
+            --exclude '^https://remanga\.org'
+            --exclude '^https://github\.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension\.user\.js$'
+            './**/*.md'
           fail: true
           failIfEmpty: true
 

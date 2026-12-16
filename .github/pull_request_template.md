@@ -16,7 +16,8 @@
 - [ ] `npm run build`, после коммита `dist` — `git diff --exit-code -- dist` (сборка воспроизводима, dist не отредактирован вручную)
 - [ ] `node --check dist/remanga-extension.user.js` (если затронут userscript)
 - [ ] `npm audit --audit-level=low` и `npm --prefix feedback-bot audit --audit-level=low` (если менялись зависимости)
-- [ ] CI-проверки пройдены: `verify-26`, `verify-24`, `gitleaks`, `workflow-security`, `links`, `dependency-review`, `codeql`
+- [ ] `docker build -t remanga-feedback-bot-ci feedback-bot` (если затронут feedback-bot)
+- [ ] CI-проверки пройдены (список — в `docs/DEVELOPER_GUIDE.md#ci-проверки`)
 - [ ] Ручная smoke-проверка затронутых сценариев по `docs/DEVELOPER_GUIDE.md` (если применимо)
 - [ ] Проверена документация и ссылки
 

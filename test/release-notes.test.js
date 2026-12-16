@@ -58,38 +58,34 @@ test('throws when section has no bullets', () => {
   );
 });
 
-test('CLI writes notes file and prints title', () => {
+function runReleaseNotesCli(version) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-notes-'));
   const outputPath = path.join(dir, 'notes.md');
 
   try {
-    const result = spawnSync(process.execPath, [scriptPath, currentVersion, outputPath], {
+    const result = spawnSync(process.execPath, [scriptPath, version, outputPath], {
       encoding: 'utf8'
     });
-
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, `v${currentVersion} — ${currentTitle}\n`);
-    const notes = fs.readFileSync(outputPath, 'utf8');
-    assert.match(notes, /^- .+/m);
-    assert.ok(!notes.includes('## '));
+    const notes = fs.existsSync(outputPath) ? fs.readFileSync(outputPath, 'utf8') : null;
+    return { result, notes };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+}
+
+test('CLI writes notes file and prints title', () => {
+  const { result, notes } = runReleaseNotesCli(currentVersion);
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, `v${currentVersion} — ${currentTitle}\n`);
+  assert.match(notes, /^- .+/m);
+  assert.ok(!notes.includes('## '));
 });
 
 test('CLI exits 1 with stderr for missing version', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-notes-'));
-  const outputPath = path.join(dir, 'notes.md');
+  const { result, notes } = runReleaseNotesCli('0.0.0');
 
-  try {
-    const result = spawnSync(process.execPath, [scriptPath, '0.0.0', outputPath], {
-      encoding: 'utf8'
-    });
-
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /v0\.0\.0 not found/);
-    assert.equal(fs.existsSync(outputPath), false);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /v0\.0\.0 not found/);
+  assert.equal(notes, null);
 });

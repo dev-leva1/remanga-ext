@@ -17,7 +17,7 @@
 2. Обновите версию в `package.json` и `package-lock.json`, например `npm version patch --no-git-tag-version` в отдельной ветке.
 3. Добавьте в верх `CHANGELOG.md` секцию `## vX.Y.Z - Название` со списком изменений `- ...`.
 4. Соберите userscript: `npm ci && npm run build`; включите обновлённый `dist/remanga-extension.user.js` и `CHANGELOG.md` в PR.
-5. Локально выполните `npm run lint`, `npm test`, `npm run test:bot`, `node --check dist/remanga-extension.user.js` и [ручные проверки](DEVELOPER_GUIDE.md#проверки). В PR должны пройти CI-проверки `verify-26`, `verify-24`, `gitleaks`, `workflow-security`, `links`, `dependency-review` и CodeQL.
+5. Локально выполните `npm run lint`, `npm test`, `npm run test:bot`, `node --check dist/remanga-extension.user.js` и [ручные проверки](DEVELOPER_GUIDE.md#проверки). В PR должны пройти все обязательные проверки из [CI-проверки](DEVELOPER_GUIDE.md#ci-проверки).
 6. После ревью и merge используйте проверенный SHA из `main`.
 
 ## Публикация тегом
@@ -54,7 +54,7 @@ Workflow `.github/workflows/release.yml`:
 - **Ruleset для тегов `refs/tags/v*`**: запрет `deletion`, `non_fast_forward` и `update` — тег нельзя переместить или удалить.
 - **Immutable releases**: опубликованные релизы и их assets защищены от изменения и удаления; тег нельзя переиспользовать.
 - **Actions**: `sha_pinning_required: true` (все actions закреплены полным commit SHA), права `GITHUB_TOKEN` по умолчанию `read`; workflow выдаёт права отдельным jobs.
-- **Безопасность**: secret scanning, push protection, non-provider patterns; Dependabot alerts и automated security fixes; еженедельные обновления из `.github/dependabot.yml`; CodeQL workflow `javascript-typescript` (`security-extended`).
+- **Безопасность**: secret scanning и push protection (validity checks и non-provider patterns для этого репозитория не включены); Dependabot alerts и automated security fixes; еженедельные обновления из `.github/dependabot.yml`; CodeQL workflow `javascript-typescript` (`security-extended`).
 
 ## Проверка релиза
 
