@@ -1,0 +1,21 @@
+{
+  "next": null,
+  "previous": 1,
+  "results": [
+    {
+      "id": 4003,
+      "rated": false,
+      "viewed": true,
+      "score": 0,
+      "chapter": "3",
+      "tome": 1,
+      "name": "Demo chapter three",
+      "is_bought": false,
+      "is_free_today": false,
+      "is_published": true,
+      "is_paid": false,
+      "price": "0.00",
+      "upload_date": "2026-01-04T05:06:07.000000"
+    }
+  ]
+}

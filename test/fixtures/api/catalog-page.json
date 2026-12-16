@@ -1,0 +1,19 @@
+{
+  "count": 2,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 3001,
+      "dir": "demo-title-one",
+      "title": "Demo Title One",
+      "is_forbidden": false
+    },
+    {
+      "id": 3002,
+      "dir": "demo-title-two",
+      "title": "Demo Title Two",
+      "is_forbidden": true
+    }
+  ]
+}

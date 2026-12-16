@@ -183,6 +183,57 @@ class ApiClient {
       .slice(0, 500);
   }
 
+  static isPlainObject(value) {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  static isPaginationValue(value) {
+    return value === null ||
+      (typeof value === 'number' && Number.isInteger(value) && value >= 0) ||
+      (typeof value === 'string' && value.trim().length > 0);
+  }
+
+  assertSuccessResponse(data, label) {
+    if (data === null || ApiClient.isPlainObject(data)) {
+      return data;
+    }
+
+    throw new Error(`Неожиданный формат ответа API: ${label}`);
+  }
+
+  assertChaptersResponse(data) {
+    if (!ApiClient.isPlainObject(data) ||
+      !ApiClient.isPaginationValue(data.next) ||
+      !ApiClient.isPaginationValue(data.previous) ||
+      !Array.isArray(data.results) ||
+      !data.results.every(chapter => ApiClient.isPlainObject(chapter) && validators.isChapterId(chapter.id))) {
+      throw new Error('Неожиданный формат ответа API: список глав');
+    }
+
+    return data;
+  }
+
+  assertCurrentUserResponse(data) {
+    const id = ApiClient.isPlainObject(data) ? (data.id ?? data.user?.id ?? data.data?.id) : null;
+    if (!ApiClient.isPlainObject(data) || !validators.isChapterId(id)) {
+      throw new Error('Неожиданный формат ответа API: текущий пользователь');
+    }
+
+    return data;
+  }
+
+  assertCatalogResponse(data) {
+    if (!ApiClient.isPlainObject(data) ||
+      !Array.isArray(data.results) ||
+      !data.results.every(title => ApiClient.isPlainObject(title) &&
+        typeof title.dir === 'string' &&
+        typeof title.is_forbidden === 'boolean')) {
+      throw new Error('Неожиданный формат ответа API: каталог');
+    }
+
+    return data;
+  }
+
   /**
    * Отметка главы как прочитанной
    */
@@ -190,10 +241,11 @@ class ApiClient {
     const validId = validators.sanitizeChapterId(chapterId);
     logger.debug(`Отметка главы ${validId} как прочитанной`);
 
-    return this.request('/api/activity/views/', {
+    const data = await this.request('/api/activity/views/', {
       method: 'POST',
       body: { chapter: validId }
     });
+    return this.assertSuccessResponse(data, 'отметка главы');
   }
 
   /**
@@ -203,10 +255,11 @@ class ApiClient {
     const validIds = validators.sanitizeChapterIds(chapterIds);
     logger.debug('Лайк глав:', validIds);
 
-    return this.request('/api/activity/votes/', {
+    const data = await this.request('/api/activity/votes/', {
       method: 'POST',
       body: { chapter_ids: validIds }
     });
+    return this.assertSuccessResponse(data, 'лайк глав');
   }
 
   async commentChapter(chapterId, text) {
@@ -214,7 +267,7 @@ class ApiClient {
     const validText = validators.sanitizeCommentText(text);
     logger.debug(`Комментарий к главе ${validId}`);
 
-    return this.request('/api/v3/activity/comments/', {
+    const data = await this.request('/api/v3/activity/comments/', {
       method: 'POST',
       body: {
         text: validText,
@@ -224,6 +277,7 @@ class ApiClient {
         page: -1
       }
     });
+    return this.assertSuccessResponse(data, 'комментарий');
   }
 
   /**
@@ -244,14 +298,16 @@ class ApiClient {
       page: validPage.toString()
     });
 
-    return this.request(`/api/v2/titles/chapters/?${params.toString()}`);
+    const data = await this.request(`/api/v2/titles/chapters/?${params.toString()}`);
+    return this.assertChaptersResponse(data);
   }
 
   /**
    * Получение текущего пользователя
    */
   async getCurrentUser() {
-    return this.request('/api/v2/users/current/');
+    const data = await this.request('/api/v2/users/current/');
+    return this.assertCurrentUserResponse(data);
   }
 
   async getCatalogPage(page = 1, count = 1) {
@@ -275,7 +331,8 @@ class ApiClient {
 
     params.append('unstrict_search_fields', 'categories');
 
-    return this.request(`/api/v2/search/catalog/?${params.toString()}`);
+    const data = await this.request(`/api/v2/search/catalog/?${params.toString()}`);
+    return this.assertCatalogResponse(data);
   }
 
   async getRandomTitle() {

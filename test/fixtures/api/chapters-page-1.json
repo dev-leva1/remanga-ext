@@ -1,0 +1,36 @@
+{
+  "next": 2,
+  "previous": null,
+  "results": [
+    {
+      "id": 4001,
+      "rated": true,
+      "viewed": false,
+      "score": 12,
+      "chapter": "1",
+      "tome": 1,
+      "name": "Demo chapter one",
+      "is_bought": false,
+      "is_free_today": true,
+      "is_published": true,
+      "is_paid": false,
+      "price": "0.00",
+      "upload_date": "2026-01-02T03:04:05.000000"
+    },
+    {
+      "id": 4002,
+      "rated": false,
+      "viewed": null,
+      "score": 7,
+      "chapter": "2",
+      "tome": 1,
+      "name": "",
+      "is_bought": true,
+      "is_free_today": false,
+      "is_published": true,
+      "is_paid": true,
+      "price": "10.00",
+      "upload_date": "2026-01-03T04:05:06.000000"
+    }
+  ]
+}
