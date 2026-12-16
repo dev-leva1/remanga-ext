@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Remanga Enhanced
 // @namespace    remanga.ext
-// @version      1.8.1
+// @version      1.8.2
 // @description  Автоматизация действий на remanga.org: автолайк, массовая отметка глав
 // @author       dev-leva1
 // @match        https://remanga.org/*
@@ -9,16 +9,23 @@
 // @grant        GM.setValue
 // @grant        GM.xmlHttpRequest
 // @connect      api.remanga.org
-// @connect      raw.githubusercontent.com
+// @connect      github.com
+// @connect      githubusercontent.com
 // @homepageURL  https://github.com/dev-leva1/remanga-ext
 // @supportURL   https://github.com/dev-leva1/remanga-ext/issues
-// @updateURL    https://raw.githubusercontent.com/dev-leva1/remanga-ext/main/dist/remanga-extension.user.js
-// @downloadURL  https://raw.githubusercontent.com/dev-leva1/remanga-ext/main/dist/remanga-extension.user.js
+// @updateURL    https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js
+// @downloadURL  https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js
 // @run-at       document-idle
 // ==/UserScript==
 
 /**
  * CHANGELOG
+ *
+ * v1.8.2 - Исправление автокомментариев и CI/CD релизов
+ * - Исправлен API-эндпоинт автокомментариев (`API v3`)
+ * - Настроены строгие CI-проверки и tag-driven публикация GitHub Release
+ * - Установка и обновления переведены на asset последнего стабильного релиза
+ * - Добавлены unit-тесты userscript, сборщика и feedback-bot
  *
  * v1.8.1 - Установка и обновления через GitHub
  * - Установка и встроенная проверка обновлений используют userscript из репозитория GitHub
@@ -461,7 +468,7 @@ const domUtils = {
         if (data.props?.pageProps?.branch?.id) {
           return data.props.pageProps.branch.id;
         }
-      } catch (e) {
+      } catch {
         // Игнорируем ошибки парсинга
       }
     }
@@ -1002,7 +1009,7 @@ class Config {
    */
   export() {
     const exportData = {
-      version: '1.8.1',
+      version: '1.8.2',
       exportDate: new Date().toISOString(),
       settings: this.settings
     };
@@ -1036,7 +1043,7 @@ class Config {
       return true;
     } catch (error) {
       logger.error('Ошибка импорта настроек:', error);
-      throw new Error('Невалидный формат настроек');
+      throw new Error('Невалидный формат настроек', { cause: error });
     }
   }
 }
@@ -1303,7 +1310,7 @@ class ApiClient {
     try {
       return JSON.parse(response.responseText);
     } catch (error) {
-      throw new Error(`API вернул невалидный JSON: ${this.sanitizeResponseBody(response.responseText)}`);
+      throw new Error(`API вернул невалидный JSON: ${this.sanitizeResponseBody(response.responseText)}`, { cause: error });
     }
   }
 
@@ -1470,8 +1477,8 @@ class UpdateChecker {
   constructor(config, notifications) {
     this.config = config;
     this.notifications = notifications;
-    this.updateURL = 'https://raw.githubusercontent.com/dev-leva1/remanga-ext/main/dist/remanga-extension.user.js';
-    this.currentVersion = '1.8.1';
+    this.updateURL = 'https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js';
+    this.currentVersion = '1.8.2';
     this.checkInterval = 12 * 60 * 60 * 1000;
     this.isChecking = false;
     this.modal = null;
@@ -1633,7 +1640,7 @@ class UpdateChecker {
         font-size: 13px;
         color: #9ca3af;
       ">
-        ℹ️ После нажатия "Обновить" откроется файл userscript на GitHub.
+        ℹ️ После нажатия "Обновить" откроется файл userscript последнего релиза на GitHub.
         Подтвердите обновление в менеджере userscript.
       </div>
 
@@ -1781,7 +1788,7 @@ class Notifications {
   }
 
   cleanup() {
-    this.activeToasts.forEach((entry, key) => {
+    this.activeToasts.forEach(entry => {
       clearTimeout(entry.timeoutId);
       if (entry.toast.parentNode) {
         entry.toast.parentNode.removeChild(entry.toast);
@@ -2475,7 +2482,7 @@ class SettingsPage {
     this.notifications = notifications;
     this.statistics = statistics;
     this.container = null;
-    this.currentVersion = '1.8.1';
+    this.currentVersion = '1.8.2';
     this.activeTab = 'automation';
     this.controller = collaborators instanceof SettingsPageController
       ? collaborators
@@ -3597,7 +3604,7 @@ class FeedbackButton {
    * Получение версии расширения
    */
   getVersion() {
-    return '1.8.1'; // Заменяется при сборке
+    return '1.8.2'; // Заменяется при сборке
   }
 
   resolveBotUsername() {
@@ -5022,7 +5029,7 @@ class TitleCoverPreview {
         return null;
       }
       return url.toString();
-    } catch (error) {
+    } catch {
       logger.warn('Невалидный URL обложки:', value);
       return null;
     }

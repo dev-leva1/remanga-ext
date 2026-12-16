@@ -287,7 +287,7 @@ class TitleCoverPreview {
         return null;
       }
       return url.toString();
-    } catch (error) {
+    } catch {
       logger.warn('Невалидный URL обложки:', value);
       return null;
     }

@@ -183,7 +183,7 @@ class Config {
       return true;
     } catch (error) {
       logger.error('Ошибка импорта настроек:', error);
-      throw new Error('Невалидный формат настроек');
+      throw new Error('Невалидный формат настроек', { cause: error });
     }
   }
 }

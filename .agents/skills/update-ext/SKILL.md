@@ -15,6 +15,8 @@ description: Release workflow for remanga-ext. Use when the user asks to prepare
 - публичную документацию только там, где это действительно требуется
 - собранные артефакты через `npm run build`
 
+Публикация релиза выполняется tag-driven CD: релизный PR с версией, `CHANGELOG.md` и пересобранным `dist/` вливается в `main`, после чего пуш тега `vX.Y.Z` запускает release workflow. Подробности — в [docs/RELEASE.md](../../../docs/RELEASE.md).
+
 Если пользователь не дал готовый changelog, но явно разрешил составить его самостоятельно, разрешено сформировать заголовок и bullets по реальным uncommitted changes, diff и подтвержденному контексту задачи. Если такого разрешения нет и данных не хватает, сначала задай уточняющие вопросы.
 
 ## Вход
@@ -43,14 +45,16 @@ update-ext 1.7.0 Заголовок релиза; - Изменение 1; - Из
 
 Всегда опирайся на эти файлы:
 - `package.json` - текущая версия
-- `CHANGELOG.md` - единственный источник истории изменений
-- `build.js` - userscript header и URL распространения через GitHub Raw
+- `CHANGELOG.md` - единственный источник истории изменений и release notes
+- `build.js` - userscript header и URL распространения через GitHub Release latest (`https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js`)
 - `package-lock.json` - синхронизированная версия
+- `.github/workflows/release.yml` и `scripts/release-notes.js` - проверки и публикация по тегу
 - `README.md` - публичные возможности, использование и установка
 - `docs/ROADMAP.md` - completed roadmap items с `✅ vX.Y.Z`
+- `docs/RELEASE.md` - порядок выпуска, проверки и восстановления после ошибок
 - `docs/*.md` - менять точечно, только если там уже есть релевантное описание feature или release-пункта
 
-Не обновляй `dist/*` вручную, кроме результата `npm run build`.
+Не обновляй `dist/*` вручную, кроме результата `npm run build`. `dist/remanga-extension.user.js` коммитится в релизном PR и проверяется release workflow на воспроизводимость.
 
 ## Workflow
 
@@ -156,29 +160,47 @@ update-ext 1.7.0 Заголовок релиза; - Изменение 1; - Из
 
 После правок обязательно:
 
-1. Запусти:
+1. Установи зависимости (если ещё не установлены) и запусти проверки:
 
 ```bash
+npm ci
+npm --prefix feedback-bot ci
+npm run lint
+npm test
+npm run test:bot
 npm run build
+node --check dist/remanga-extension.user.js
+# после коммита обновлённого dist (или на чистом checkout):
+git diff --exit-code -- dist
 ```
 
 2. Проверь результат:
 - `dist/remanga-extension.user.js` содержит новую `@version`
 - `dist/remanga-extension.user.js` содержит новый changelog entry
 - `node --check dist/remanga-extension.user.js` проходит
-- метаданные `@updateURL`, `@downloadURL`, разрешение `@connect` и runtime URL проверки обновлений согласованы
-- используй [docs/RELEASE.md](../../../docs/RELEASE.md) для публикации GitHub Releases; не публикуй без разрешения
+- метаданные `@updateURL`, `@downloadURL`, разрешение `@connect` и runtime URL проверки обновлений указывают на release-latest канал и согласованы
+- секция `## vX.Y.Z - ...` в `CHANGELOG.md` содержит bullets, пригодные для `scripts/release-notes.js` (release workflow извлекает из неё заголовок и notes)
+- `package.json`, `package-lock.json` и metadata собранного userscript имеют одну версию
 
 3. Если менялся `README.md` или `docs/*`, перечитай измененные участки и убедись, что текст согласован с релизом.
 
-### 8. Финальный отчет
+### 8. Публикация через tag-driven CD
+
+Порядок выпуска, проверки и действий при ошибках описан в [docs/RELEASE.md](../../../docs/RELEASE.md) — этот документ является источником истины.
+
+1. Подготовь релизный PR с версией в `package.json` и `package-lock.json`, записью в `CHANGELOG.md`, пересобранным `dist/remanga-extension.user.js` и релевантными docs. После ревью PR вливается в `main`.
+2. После merge, только с явного разрешения пользователя, создай тег `vX.Y.Z` на проверенном коммите `main` и отправь его. Пуш тега запускает `.github/workflows/release.yml`, который прогоняет полный CI и публикует GitHub Release с assets, checksum и attestation.
+3. Не создавай GitHub Release вручную и не запускай release workflow без тега. При ошибке на любом шаге не перемещай и не удаляй тег и не пересоздавай/не перезаписывай релиз: исправь причину в новом PR и выпусти новую версию (обычно PATCH) с новым тегом.
+
+### 9. Финальный отчет
 
 Сообщи кратко:
 - какая версия была и какая стала
 - какие файлы изменены
 - какие docs обновлены
 - какие docs намеренно не тронуты
-- прошла ли сборка
+- результаты lint, тестов, сборки, проверки синтаксиса и `git diff --exit-code -- dist`
+- следующий шаг для публикации: merge релизного PR и пуш тега `vX.Y.Z` (если он ещё не выполнен)
 
 ## Ограничения
 
@@ -186,7 +208,9 @@ npm run build
 - Не меняй `dist/*` вручную: генерируй userscript сборщиком.
 - Не создавай новые markdown-документы без явной необходимости.
 - Не обновляй unrelated docs.
-- Не делай commit или push без прямой просьбы пользователя.
+- Не делай commit, push или пуш тега без прямой просьбы пользователя.
+- Не создавай релиз вручную через `gh release create`: публикация выполняется только release workflow по тегу.
+- Не перемещай, не удаляй и не пересоздавай теги/релизы при ошибках публикации: выпускай исправление новой версией.
 
 ## Минимальные уточняющие вопросы
 

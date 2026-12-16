@@ -127,7 +127,7 @@ class ApiClient {
     try {
       return JSON.parse(response.responseText);
     } catch (error) {
-      throw new Error(`API вернул невалидный JSON: ${this.sanitizeResponseBody(response.responseText)}`);
+      throw new Error(`API вернул невалидный JSON: ${this.sanitizeResponseBody(response.responseText)}`, { cause: error });
     }
   }
 

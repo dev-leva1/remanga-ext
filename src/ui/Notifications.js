@@ -53,7 +53,7 @@ class Notifications {
   }
 
   cleanup() {
-    this.activeToasts.forEach((entry, key) => {
+    this.activeToasts.forEach(entry => {
       clearTimeout(entry.timeoutId);
       if (entry.toast.parentNode) {
         entry.toast.parentNode.removeChild(entry.toast);

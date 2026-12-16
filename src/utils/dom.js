@@ -92,7 +92,7 @@ const domUtils = {
         if (data.props?.pageProps?.branch?.id) {
           return data.props.pageProps.branch.id;
         }
-      } catch (e) {
+      } catch {
         // Игнорируем ошибки парсинга
       }
     }
