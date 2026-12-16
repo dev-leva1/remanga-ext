@@ -63,6 +63,12 @@ const SIZE_LABEL_DEFINITIONS = [
 
 const SIZE_THRESHOLDS = SIZE_LABEL_DEFINITIONS.map(({ name, min, max }) => ({ name, min, max }));
 
+const HIGH_RISK_LABEL_DEFINITION = {
+  name: 'high-risk',
+  color: 'b60205',
+  description: 'Advisory: touches high-risk paths (heuristic, not a security audit)'
+};
+
 const MIGRATION_PATH_PATTERN = /(?:^|\/)migrations?\//i;
 const GENERATED_PATH_PATTERN = /^(?:dist|coverage)\//i;
 const GENERATED_FILE_PATTERN = /(?:^|\/)[^/]+\.min\.(?:js|css)$|\.map$/i;
@@ -273,17 +279,29 @@ function analyzePullRequestRisk(files) {
 
   for (const rule of RISK_RULES) {
     let matchedFiles = 0;
+    const matchedPaths = new Set();
     for (const file of files) {
       if (['generated', 'tests', 'docs', 'lockfiles'].includes(file.category) || file.churn === 0) {
         continue;
       }
-      const paths = [file.filename, file.previousFilename].filter(Boolean);
-      if (paths.some(value => rule.patterns.some(pattern => pattern.test(value.replace(/\\/g, '/'))))) {
+      const paths = [file.filename, file.previousFilename]
+        .filter(Boolean)
+        .map(value => value.replace(/\\/g, '/'));
+      const matches = paths.filter(value => rule.patterns.some(pattern => pattern.test(value)));
+      if (matches.length > 0) {
         matchedFiles += 1;
+        for (const match of matches) {
+          matchedPaths.add(match);
+        }
       }
     }
     if (matchedFiles > 0) {
-      reasons.push({ code: rule.code, label: rule.label, files: matchedFiles });
+      reasons.push({
+        code: rule.code,
+        label: rule.label,
+        files: matchedFiles,
+        paths: [...matchedPaths].sort()
+      });
     }
   }
 
@@ -417,6 +435,42 @@ function planSizeLabelChanges(existingLabels, desiredLabel) {
     remove,
     preserved,
     changed: add.length > 0 || remove.length > 0
+  };
+}
+
+// high-risk is add-only: the maintainer removes it manually after review, so neutral PRs never clear it.
+function planHighRiskLabelChanges(existingLabels, risk) {
+  if (!risk || !['high', 'none'].includes(risk.level)) {
+    throw new Error('Risk analysis result is missing or malformed');
+  }
+
+  const labels = Array.isArray(existingLabels)
+    ? existingLabels.filter(label => typeof label === 'string')
+    : [];
+  const hasHighRisk = labels.some(label => label.toLowerCase() === HIGH_RISK_LABEL_DEFINITION.name.toLowerCase());
+  const desiredLabel = risk.level === 'high' ? HIGH_RISK_LABEL_DEFINITION.name : null;
+  const add = desiredLabel && !hasHighRisk ? [desiredLabel] : [];
+
+  return {
+    desiredLabel,
+    add,
+    remove: [],
+    preserved: [...new Set(labels)].sort(),
+    changed: add.length > 0
+  };
+}
+
+function planMetadataLabelChanges(existingLabels, analysis) {
+  const sizePlan = planSizeLabelChanges(existingLabels, analysis.size.label);
+  const riskPlan = planHighRiskLabelChanges(existingLabels, analysis.risk);
+  const add = [...new Set([...sizePlan.add, ...riskPlan.add])];
+  return {
+    desiredLabel: sizePlan.desiredLabel,
+    desiredRiskLabel: riskPlan.desiredLabel,
+    add,
+    remove: sizePlan.remove,
+    preserved: sizePlan.preserved,
+    changed: add.length > 0 || sizePlan.remove.length > 0
   };
 }
 
@@ -952,9 +1006,9 @@ async function runPullRequestMetadata({
 
   const report = includeReport ? renderPullRequestReport(analysis) : null;
   let latestPullRequest = pullRequest;
-  let plan = planSizeLabelChanges(
+  let plan = planMetadataLabelChanges(
     latestPullRequest.labels.map(label => label.name),
-    analysis.size.label
+    analysis
   );
   let comments = null;
   let commentPlan = null;
@@ -978,9 +1032,9 @@ async function runPullRequestMetadata({
         fetchImpl
       });
     }
-    plan = planSizeLabelChanges(
+    plan = planMetadataLabelChanges(
       latestPullRequest.labels.map(label => label.name),
-      analysis.size.label
+      analysis
     );
     if (includeReport) {
       comments = await fetchPullRequestComments({ repository, pullNumber, token, fetchImpl });
@@ -1075,6 +1129,7 @@ module.exports = {
   REPORT_MARKER,
   BOT_LOGIN,
   RISK_RULES_VERSION,
+  HIGH_RISK_LABEL_DEFINITION,
   RISK_RULES,
   IncompleteMetadataError,
   StalePullRequestError,
@@ -1082,8 +1137,11 @@ module.exports = {
   classifyFile,
   selectSizeLabel,
   analyzePullRequestFiles,
+  analyzePullRequestRisk,
   isManagedSizeLabel,
   planSizeLabelChanges,
+  planHighRiskLabelChanges,
+  planMetadataLabelChanges,
   renderPullRequestReport,
   validateRepository,
   validatePullNumber,

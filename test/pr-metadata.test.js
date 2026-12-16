@@ -5,6 +5,7 @@ const path = require('node:path');
 const {
   SIZE_LABEL_DEFINITIONS,
   SIZE_THRESHOLDS,
+  HIGH_RISK_LABEL_DEFINITION,
   REPORT_MARKER,
   BOT_LOGIN,
   IncompleteMetadataError,
@@ -12,6 +13,8 @@ const {
   selectSizeLabel,
   analyzePullRequestFiles,
   planSizeLabelChanges,
+  planHighRiskLabelChanges,
+  planMetadataLabelChanges,
   renderPullRequestReport,
   fetchPullRequest,
   fetchPullRequestFiles,
@@ -669,6 +672,17 @@ test('risk classifier uses versioned rules and ignores generated-only diffs', ()
     'bot-db-security',
     'ci-release-build'
   ]);
+  assert.deepEqual(high.risk.reasons[0].paths, ['src/core/ApiClient.js']);
+  assert.deepEqual(high.risk.reasons[2].paths, ['feedback-bot/src/database/migrations/001.sql']);
+
+  const renamedHighRisk = analyzePullRequestFiles([
+    file('docs/api.md', 3, 1, {
+      previous_filename: 'src/core/ApiClient.js',
+      status: 'renamed'
+    })
+  ]);
+  assert.equal(renamedHighRisk.risk.level, 'high');
+  assert.deepEqual(renamedHighRisk.risk.reasons[0].paths, ['src/core/ApiClient.js']);
 
   const generatedOnly = analyzePullRequestFiles([
     file('dist/remanga-extension.user.js', 100, 50),
@@ -690,6 +704,175 @@ test('risk classifier uses versioned rules and ignores generated-only diffs', ()
     })
   ]);
   assert.equal(pureRename.risk.level, 'none');
+});
+
+test('high-risk label plan is add-only and never removes manual labels', () => {
+  assert.equal(HIGH_RISK_LABEL_DEFINITION.name, 'high-risk');
+  assert.match(HIGH_RISK_LABEL_DEFINITION.color, /^[0-9a-f]{6}$/);
+  assert.match(HIGH_RISK_LABEL_DEFINITION.description, /not a security audit/i);
+
+  const add = planHighRiskLabelChanges(['enhancement', 'size:M'], { level: 'high' });
+  assert.deepEqual(add.add, ['high-risk']);
+  assert.deepEqual(add.remove, []);
+  assert.deepEqual(add.preserved, ['enhancement', 'size:M']);
+  assert.equal(add.changed, true);
+
+  const alreadyPresent = planHighRiskLabelChanges(['enhancement', 'high-risk'], { level: 'high' });
+  assert.deepEqual(alreadyPresent.add, []);
+  assert.deepEqual(alreadyPresent.remove, []);
+  assert.equal(alreadyPresent.changed, false);
+
+  const manualOnNeutral = planHighRiskLabelChanges(['enhancement', 'high-risk'], { level: 'none' });
+  assert.deepEqual(manualOnNeutral.add, []);
+  assert.deepEqual(manualOnNeutral.remove, []);
+  assert.deepEqual(manualOnNeutral.preserved, ['enhancement', 'high-risk']);
+  assert.equal(manualOnNeutral.changed, false);
+
+  const combined = planMetadataLabelChanges(
+    ['enhancement', 'size:XS'],
+    { size: { label: 'size:M' }, risk: { level: 'high' } }
+  );
+  assert.deepEqual(combined.add, ['size:M', 'high-risk']);
+  assert.deepEqual(combined.remove, ['size:XS']);
+  assert.deepEqual(combined.preserved, ['enhancement']);
+});
+
+test('high-risk label is planned in dry-run and applied only to high-risk PRs', async () => {
+  const dryRun = createFakeGitHub({
+    pullRequestResponse: pullRequest({
+      changed_files: 1,
+      labels: [{ name: 'size:XS' }, { name: 'enhancement' }]
+    }),
+    filePages: [[file('src/core/ApiClient.js', 5, 0)]]
+  });
+  const dryRunResult = await runPullRequestMetadata({
+    repository: 'dev-leva1/remanga-ext',
+    pullNumber: 42,
+    expectedHeadSha: HEAD_SHA,
+    token: 'test-token',
+    fetchImpl: dryRun.fetchImpl
+  });
+  assert.deepEqual(dryRunResult.plan.add, ['high-risk']);
+  assert.deepEqual(dryRunResult.plan.remove, []);
+  assert.equal(dryRun.calls.some(call => call.method !== 'GET'), false);
+
+  const apply = createFakeGitHub({
+    pullRequestResponse: pullRequest({
+      changed_files: 1,
+      labels: [{ name: 'size:XS' }, { name: 'enhancement' }]
+    }),
+    filePages: [[file('src/core/ApiClient.js', 5, 0)]]
+  });
+  const applyResult = await runPullRequestMetadata({
+    repository: 'dev-leva1/remanga-ext',
+    pullNumber: 42,
+    expectedHeadSha: HEAD_SHA,
+    token: 'test-token',
+    apply: true,
+    fetchImpl: apply.fetchImpl
+  });
+  assert.equal(applyResult.appliedLabels, true);
+  const writes = apply.calls.filter(call => call.method !== 'GET');
+  assert.deepEqual(writes.map(call => call.method), ['POST']);
+  assert.match(writes[0].url, /\/issues\/42\/labels$/);
+  assert.deepEqual(writes[0].body, { labels: ['high-risk'] });
+
+  const repeat = createFakeGitHub({
+    pullRequestResponse: pullRequest({
+      changed_files: 1,
+      labels: [{ name: 'size:XS' }, { name: 'enhancement' }, { name: 'high-risk' }]
+    }),
+    filePages: [[file('src/core/ApiClient.js', 5, 0)]]
+  });
+  const repeatResult = await runPullRequestMetadata({
+    repository: 'dev-leva1/remanga-ext',
+    pullNumber: 42,
+    expectedHeadSha: HEAD_SHA,
+    token: 'test-token',
+    apply: true,
+    fetchImpl: repeat.fetchImpl
+  });
+  assert.equal(repeatResult.plan.changed, false);
+  assert.equal(repeat.calls.some(call => call.method !== 'GET'), false);
+
+  const manualHighRisk = createFakeGitHub({
+    pullRequestResponse: pullRequest({
+      changed_files: 1,
+      labels: [{ name: 'size:XS' }, { name: 'enhancement' }, { name: 'high-risk' }]
+    }),
+    filePages: [[file('src/main.js', 5, 0)]]
+  });
+  const manualResult = await runPullRequestMetadata({
+    repository: 'dev-leva1/remanga-ext',
+    pullNumber: 42,
+    expectedHeadSha: HEAD_SHA,
+    token: 'test-token',
+    apply: true,
+    fetchImpl: manualHighRisk.fetchImpl
+  });
+  assert.equal(manualResult.plan.changed, false);
+  assert.equal(manualHighRisk.calls.some(call => call.method !== 'GET'), false);
+
+  const generatedOnly = createFakeGitHub({
+    pullRequestResponse: pullRequest({
+      changed_files: 1,
+      labels: [{ name: 'enhancement' }]
+    }),
+    filePages: [[file('dist/remanga-extension.user.js', 500, 0)]]
+  });
+  const generatedResult = await runPullRequestMetadata({
+    repository: 'dev-leva1/remanga-ext',
+    pullNumber: 42,
+    expectedHeadSha: HEAD_SHA,
+    token: 'test-token',
+    apply: true,
+    fetchImpl: generatedOnly.fetchImpl
+  });
+  assert.deepEqual(generatedResult.plan.add, []);
+  assert.equal(generatedOnly.calls.some(call => call.method !== 'GET'), false);
+});
+
+test('stale or incomplete metadata prevents high-risk label writes', async () => {
+  const stale = createFakeGitHub({
+    pullRequestResponse: pullRequest({
+      changed_files: 1,
+      head: { sha: OTHER_SHA },
+      labels: [{ name: 'enhancement' }]
+    }),
+    filePages: [[file('src/core/Config.js', 5, 0)]]
+  });
+  await assert.rejects(
+    runPullRequestMetadata({
+      repository: 'dev-leva1/remanga-ext',
+      pullNumber: 42,
+      expectedHeadSha: HEAD_SHA,
+      token: 'test-token',
+      apply: true,
+      fetchImpl: stale.fetchImpl
+    }),
+    StalePullRequestError
+  );
+  assert.equal(stale.calls.some(call => call.method !== 'GET'), false);
+
+  const incomplete = createFakeGitHub({
+    pullRequestResponse: pullRequest({
+      changed_files: 2,
+      labels: [{ name: 'enhancement' }]
+    }),
+    filePages: [[file('src/core/Config.js', 5, 0)]]
+  });
+  await assert.rejects(
+    runPullRequestMetadata({
+      repository: 'dev-leva1/remanga-ext',
+      pullNumber: 42,
+      expectedHeadSha: HEAD_SHA,
+      token: 'test-token',
+      apply: true,
+      fetchImpl: incomplete.fetchImpl
+    }),
+    IncompleteMetadataError
+  );
+  assert.equal(incomplete.calls.some(call => call.method !== 'GET'), false);
 });
 
 test('report output snapshot includes marker, categories, components, size, test delta and risk', () => {
