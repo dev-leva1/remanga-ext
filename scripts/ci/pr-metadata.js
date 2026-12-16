@@ -1,7 +1,15 @@
 const API_BASE = 'https://api.github.com';
 const MAX_FILE_PAGES = 30;
+const MAX_COMMENT_PAGES = 30;
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const COMMIT_PATTERN = /^[0-9a-f]{40}$/i;
+const REPORT_MARKER = '<!-- remanga-ext:pr-report:v1 -->';
+const BOT_LOGIN = 'github-actions[bot]';
+const RISK_RULES_VERSION = 1;
+const TEST_DECLARATION_PATTERN = /^\s*(?:await\s+)?(?:test|it|describe)(?:\.(?:only|skip|todo|concurrent))*\s*\(/;
+const TEST_SCOPE_PATTERN = /^(?:test|feedback-bot\/test)\//;
+const FIXTURE_PATH_PATTERN = /(?:^|\/)fixtures\//i;
+const TEST_SOURCE_EXTENSION_PATTERN = /\.(?:[cm]?[jt]sx?)$/i;
 
 const CATEGORY_NAMES = ['production', 'tests', 'docs', 'lockfiles', 'generated', 'migrations'];
 const CATEGORY_PRIORITY = ['migrations', 'production', 'tests', 'docs', 'generated', 'lockfiles'];
@@ -117,6 +125,173 @@ function validateFileEntry(file) {
       throw new IncompleteMetadataError(`PR file entry has an invalid ${field} count`);
     }
   }
+  if (file.patch !== undefined && file.patch !== null && typeof file.patch !== 'string') {
+    throw new IncompleteMetadataError('PR file entry has an invalid patch');
+  }
+}
+
+const RISK_RULES = [
+  {
+    code: 'api-auth',
+    label: 'API/Auth/Credentials',
+    patterns: [
+      /^src\/core\/ApiClient\.js$/i,
+      /(?:^|\/)(?:credentials?|auth|tokens?|allowlist)(?:[-_.][^/]*)?$/i
+    ]
+  },
+  {
+    code: 'storage-migrations',
+    label: 'Storage/Migrations',
+    patterns: [
+      /^src\/core\/Config\.js$/i,
+      /(?:^|\/)migrations?\//i
+    ]
+  },
+  {
+    code: 'automation-concurrency',
+    label: 'Automation/Concurrency',
+    patterns: [
+      /^src\/features\/(?:ChapterManager|AutoLiker|AutoCommenter|CommentRateLimiter|CommentSectionDetector)\.js$/i
+    ]
+  },
+  {
+    code: 'bot-db-security',
+    label: 'Feedback-bot DB/Security',
+    patterns: [
+      /^feedback-bot\/src\/database\//i,
+      /^feedback-bot\/src\/.*(?:db|database|security|auth|token|permission)/i
+    ]
+  },
+  {
+    code: 'ci-release-build',
+    label: 'CI/Release/Build/Permissions',
+    patterns: [
+      /^\.github\//i,
+      /^scripts\/ci\//i,
+      /^scripts\/release-notes\.js$/i,
+      /^build\.js$/i
+    ]
+  }
+];
+
+const COMPONENT_PATTERNS = [
+  ['generated', /^dist\//i],
+  ['ci-workflows', /^\.github\//i],
+  ['ci-scripts', /^scripts\//i],
+  ['feedback-bot', /^feedback-bot\//i],
+  ['tests', /^test\//i],
+  ['core', /^src\/core\//i],
+  ['features', /^src\/features\//i],
+  ['ui', /^src\/ui\//i],
+  ['utils', /^src\/utils\//i],
+  ['userscript', /^src\//i],
+  ['docs', /^docs\/|\.(?:md|mdx)$|(?:^|\/)LICENSE(?:\.[^/]+)?$/i],
+  ['dependencies', /(?:^|\/)(?:package-lock\.json|[^/]+\.lock)$/i],
+  ['build', /^(?:build\.js|package\.json|eslint\.config\.js)$/i]
+];
+
+function componentForPath(filePath) {
+  const normalized = filePath.replace(/\\/g, '/');
+  const match = COMPONENT_PATTERNS.find(([, pattern]) => pattern.test(normalized));
+  return match ? match[0] : 'other';
+}
+
+function isTestDeclarationFile(file) {
+  const paths = [file.filename, file.previous_filename].filter(Boolean).map(value => value.replace(/\\/g, '/'));
+  if (paths.some(value => FIXTURE_PATH_PATTERN.test(value))) {
+    return false;
+  }
+  return paths.some(value => TEST_SCOPE_PATTERN.test(value) && TEST_SOURCE_EXTENSION_PATTERN.test(value));
+}
+
+function analyzeTestDeclarationDelta(files) {
+  let added = 0;
+  let removed = 0;
+  let filesInScope = 0;
+  let missingPatchFiles = 0;
+  let partial = false;
+
+  for (const file of files) {
+    if (!isTestDeclarationFile(file)) {
+      continue;
+    }
+    const churn = file.additions + file.deletions;
+    if (churn === 0) {
+      continue;
+    }
+    filesInScope += 1;
+
+    const patch = typeof file.patch === 'string' ? file.patch : null;
+    if (patch === null) {
+      missingPatchFiles += 1;
+      partial = true;
+      continue;
+    }
+
+    let visibleAdded = 0;
+    let visibleRemoved = 0;
+    let inHunk = false;
+    for (const line of patch.split(/\r?\n/)) {
+      if (line.startsWith('@@')) {
+        inHunk = true;
+        continue;
+      }
+      if (!inHunk) {
+        continue;
+      }
+      if (line.startsWith('+')) {
+        visibleAdded += 1;
+        const content = line.slice(1);
+        if (TEST_DECLARATION_PATTERN.test(content)) {
+          added += 1;
+        }
+      } else if (line.startsWith('-')) {
+        visibleRemoved += 1;
+        const content = line.slice(1);
+        if (TEST_DECLARATION_PATTERN.test(content)) {
+          removed += 1;
+        }
+      }
+    }
+    if (visibleAdded !== file.additions || visibleRemoved !== file.deletions) {
+      partial = true;
+    }
+  }
+
+  return {
+    added,
+    removed,
+    net: added - removed,
+    files: filesInScope,
+    partial,
+    missingPatchFiles
+  };
+}
+
+function analyzePullRequestRisk(files) {
+  const reasons = [];
+
+  for (const rule of RISK_RULES) {
+    let matchedFiles = 0;
+    for (const file of files) {
+      if (['generated', 'tests', 'docs', 'lockfiles'].includes(file.category) || file.churn === 0) {
+        continue;
+      }
+      const paths = [file.filename, file.previousFilename].filter(Boolean);
+      if (paths.some(value => rule.patterns.some(pattern => pattern.test(value.replace(/\\/g, '/'))))) {
+        matchedFiles += 1;
+      }
+    }
+    if (matchedFiles > 0) {
+      reasons.push({ code: rule.code, label: rule.label, files: matchedFiles });
+    }
+  }
+
+  return {
+    version: RISK_RULES_VERSION,
+    level: reasons.length > 0 ? 'high' : 'none',
+    reasons
+  };
 }
 
 function classifyFile(file) {
@@ -151,6 +326,7 @@ function analyzePullRequestFiles(files) {
     name,
     { files: 0, additions: 0, deletions: 0, churn: 0 }
   ]));
+  const components = {};
   const normalizedFiles = [];
 
   for (const file of files) {
@@ -158,11 +334,20 @@ function analyzePullRequestFiles(files) {
     const additions = file.additions;
     const deletions = file.deletions;
     const churn = additions + deletions;
+    const component = componentForPath(file.filename);
 
     categories[category].files += 1;
     categories[category].additions += additions;
     categories[category].deletions += deletions;
     categories[category].churn += churn;
+
+    if (!components[component]) {
+      components[component] = { files: 0, additions: 0, deletions: 0, churn: 0 };
+    }
+    components[component].files += 1;
+    components[component].additions += additions;
+    components[component].deletions += deletions;
+    components[component].churn += churn;
 
     normalizedFiles.push({
       filename: file.filename,
@@ -194,6 +379,9 @@ function analyzePullRequestFiles(files) {
     version: 1,
     files: normalizedFiles,
     categories,
+    components,
+    testDelta: analyzeTestDeclarationDelta(files),
+    risk: analyzePullRequestRisk(normalizedFiles),
     meaningfulProductionLines: productionLines,
     testLines,
     size: {
@@ -230,6 +418,62 @@ function planSizeLabelChanges(existingLabels, desiredLabel) {
     preserved,
     changed: add.length > 0 || remove.length > 0
   };
+}
+
+function formatSigned(value) {
+  if (value > 0) {
+    return `+${value}`;
+  }
+  return String(value);
+}
+
+function renderPullRequestReport(analysis) {
+  const testDelta = analysis.testDelta;
+  const size = analysis.size;
+  const risk = analysis.risk;
+  const sizeText = `${size.label || 'unrated'} (${size.lines} meaningful line${size.lines === 1 ? '' : 's'}; basis: ${size.basis}; zero noise: ${size.zeroNoise ? 'yes' : 'no'})`;
+  const riskText = risk.level === 'high'
+    ? `high — ${risk.reasons.map(reason => `${reason.label} (${reason.code}, ${reason.files} file${reason.files === 1 ? '' : 's'})`).join('; ')}`
+    : 'none';
+  const testDeltaText = testDelta.partial
+    ? `unknown (partial patch; visible +${testDelta.added} / -${testDelta.removed} / net ${formatSigned(testDelta.net)}; missing patch: ${testDelta.missingPatchFiles}; declarations only, not coverage)`
+    : `+${testDelta.added} / -${testDelta.removed} / net ${formatSigned(testDelta.net)} (declarations only, not coverage)`;
+
+  const lines = [
+    REPORT_MARKER,
+    '## PR triage report (advisory)',
+    '',
+    '> Advisory report, not a merge gate. Generated from trusted GitHub metadata; no PR code executed.',
+    '',
+    `**Size:** ${sizeText}`,
+    `**Risk:** ${riskText} (rules v${risk.version})`,
+    `**Test delta:** ${testDeltaText}`,
+    '',
+    '### Categories',
+    '',
+    '| Category | Files | Added | Deleted | Churn |',
+    '| --- | ---: | ---: | ---: | ---: |'
+  ];
+
+  for (const name of CATEGORY_NAMES) {
+    const category = analysis.categories[name];
+    lines.push(`| ${name} | ${category.files} | ${category.additions} | ${category.deletions} | ${category.churn} |`);
+  }
+
+  lines.push('', '### Components', '', '| Component | Files | Churn |', '| --- | ---: | ---: |');
+  const componentNames = Object.keys(analysis.components)
+    .filter(name => analysis.components[name].files > 0)
+    .sort();
+  if (componentNames.length === 0) {
+    lines.push('| _none_ | 0 | 0 |');
+  } else {
+    for (const name of componentNames) {
+      const component = analysis.components[name];
+      lines.push(`| ${name} | ${component.files} | ${component.churn} |`);
+    }
+  }
+
+  return `${lines.join('\n')}\n`;
 }
 
 function validateRepository(repository) {
@@ -380,6 +624,46 @@ function assertPullRequestIsCurrent(pullRequest, expectedHeadSha) {
   }
 }
 
+function validateRunId(value) {
+  const runId = typeof value === 'number' ? value : Number(value);
+  if (!Number.isSafeInteger(runId) || runId < 1) {
+    throw new Error(`Invalid workflow run id '${value}'`);
+  }
+  return runId;
+}
+
+async function assertWorkflowRunIsCurrent({ repository, runId, headSha, token, fetchImpl = fetch }) {
+  validateRepository(repository);
+  const currentRunId = validateRunId(runId);
+  const head = validateHeadSha(headSha);
+  validateToken(token);
+
+  const url = `${API_BASE}/repos/${repository}/actions/workflows/pr-metadata.yml/runs?event=pull_request_target&head_sha=${head}&per_page=10`;
+  let response;
+  try {
+    response = await requestJson(fetchImpl, token, url);
+  } catch (error) {
+    if (error instanceof IncompleteMetadataError) {
+      throw error;
+    }
+    throw new IncompleteMetadataError(`Failed to verify workflow run: ${error.message}`);
+  }
+  if (!response || !Array.isArray(response.workflow_runs)) {
+    throw new IncompleteMetadataError('Workflow runs response is malformed');
+  }
+  const runIds = response.workflow_runs.map(run => {
+    if (!run || !Number.isSafeInteger(run.id) || run.id < 1) {
+      throw new IncompleteMetadataError('Workflow runs response contains a malformed run');
+    }
+    return run.id;
+  });
+  const newestRunId = Math.max(0, ...runIds);
+  if (newestRunId > currentRunId) {
+    throw new StalePullRequestError(`Workflow run ${currentRunId} is stale (newer run ${newestRunId} exists)`);
+  }
+  return true;
+}
+
 async function fetchPullRequest({ repository, pullNumber, token, fetchImpl = fetch }) {
   validateRepository(repository);
   const number = validatePullNumber(pullNumber);
@@ -453,6 +737,160 @@ async function fetchPullRequestFiles({ repository, pullNumber, token, fetchImpl 
   return files;
 }
 
+function validateCommentEntry(comment) {
+  if (!comment || typeof comment !== 'object' || Array.isArray(comment)) {
+    throw new IncompleteMetadataError('PR comment entry is malformed');
+  }
+  if (!Number.isSafeInteger(comment.id) || comment.id < 1) {
+    throw new IncompleteMetadataError('PR comment entry has an invalid id');
+  }
+  if (typeof comment.body !== 'string') {
+    throw new IncompleteMetadataError('PR comment entry has an invalid body');
+  }
+  if (!comment.user || typeof comment.user !== 'object' ||
+    typeof comment.user.login !== 'string' || typeof comment.user.type !== 'string') {
+    throw new IncompleteMetadataError('PR comment entry has an invalid author');
+  }
+}
+
+async function fetchPullRequestComments({ repository, pullNumber, token, fetchImpl = fetch }) {
+  validateRepository(repository);
+  const number = validatePullNumber(pullNumber);
+  validateToken(token);
+
+  const comments = [];
+  let page = 1;
+
+  while (true) {
+    if (page > MAX_COMMENT_PAGES) {
+      throw new IncompleteMetadataError('PR comments pagination limit exceeded');
+    }
+    const url = `${API_BASE}/repos/${repository}/issues/${number}/comments?per_page=100&page=${page}`;
+    let response;
+    try {
+      response = await fetchImpl(url, { headers: apiHeaders(token) });
+    } catch (error) {
+      throw new IncompleteMetadataError(`Failed to fetch PR comments page ${page}: ${error.message}`);
+    }
+    if (!response || typeof response.ok !== 'boolean') {
+      throw new IncompleteMetadataError(`Failed to fetch PR comments page ${page}: no response`);
+    }
+    if (!response.ok) {
+      throw new IncompleteMetadataError(`Failed to fetch PR comments page ${page} (HTTP ${response.status})`);
+    }
+    let pageComments;
+    try {
+      pageComments = await response.json();
+    } catch {
+      throw new IncompleteMetadataError(`Failed to fetch PR comments page ${page}: invalid JSON`);
+    }
+    if (!Array.isArray(pageComments)) {
+      throw new IncompleteMetadataError(`Failed to fetch PR comments page ${page}: expected an array`);
+    }
+    for (const comment of pageComments) {
+      validateCommentEntry(comment);
+    }
+    const hasNext = hasNextLink(getResponseHeader(response, 'link'));
+    if (pageComments.length === 0 && hasNext) {
+      throw new IncompleteMetadataError(`PR comments page ${page} is empty before the last page`);
+    }
+    comments.push(...pageComments);
+    if (!hasNext) {
+      break;
+    }
+    page += 1;
+  }
+
+  return comments;
+}
+
+function isManagedReportComment(comment, botLogin = BOT_LOGIN) {
+  return Boolean(
+    comment && comment.user &&
+    comment.user.login === botLogin &&
+    comment.user.type === 'Bot' &&
+    typeof comment.body === 'string' &&
+    comment.body.includes(REPORT_MARKER)
+  );
+}
+
+function planReportComment({ comments, desiredBody, botLogin = BOT_LOGIN }) {
+  if (typeof desiredBody !== 'string' || !desiredBody.includes(REPORT_MARKER)) {
+    throw new Error('Report body must contain the fixed marker');
+  }
+  if (typeof botLogin !== 'string' || botLogin.length === 0) {
+    throw new Error('Bot login is required');
+  }
+  if (!Array.isArray(comments)) {
+    throw new IncompleteMetadataError('PR comments list is malformed');
+  }
+
+  const managed = comments
+    .filter(comment => isManagedReportComment(comment, botLogin))
+    .sort((left, right) => left.id - right.id);
+
+  if (managed.length === 0) {
+    return {
+      action: 'create',
+      targetId: null,
+      bodyChanged: true,
+      deleteIds: [],
+      changed: true
+    };
+  }
+
+  const target = managed[0];
+  const bodyChanged = target.body !== desiredBody;
+  const deleteIds = managed.slice(1).map(comment => comment.id);
+  const changed = bodyChanged || deleteIds.length > 0;
+  return {
+    action: changed ? (bodyChanged ? 'update' : 'cleanup') : 'noop',
+    targetId: target.id,
+    bodyChanged,
+    deleteIds,
+    changed
+  };
+}
+
+function validateCommentId(id) {
+  if (!Number.isSafeInteger(id) || id < 1) {
+    throw new Error(`Invalid comment id '${id}'`);
+  }
+  return id;
+}
+
+async function applyCommentPlan({ repository, pullNumber, token, fetchImpl, plan, body }) {
+  if (!plan.changed) {
+    return;
+  }
+  validateRepository(repository);
+  const number = validatePullNumber(pullNumber);
+  validateToken(token);
+  if (typeof body !== 'string' || !body.includes(REPORT_MARKER)) {
+    throw new Error('Report body must contain the fixed marker');
+  }
+
+  if (plan.targetId !== null && plan.bodyChanged) {
+    validateCommentId(plan.targetId);
+    await requestWrite(fetchImpl, token, `${API_BASE}/repos/${repository}/issues/comments/${plan.targetId}`, {
+      method: 'PATCH',
+      body: { body }
+    });
+  }
+  for (const id of plan.deleteIds) {
+    validateCommentId(id);
+    await requestWrite(fetchImpl, token, `${API_BASE}/repos/${repository}/issues/comments/${id}`, {
+      method: 'DELETE'
+    });
+  }
+  if (plan.targetId === null) {
+    await requestWrite(fetchImpl, token, `${API_BASE}/repos/${repository}/issues/${number}/comments`, {
+      method: 'POST',
+      body: { body }
+    });
+  }
+}
+
 async function analyzePullRequest({ repository, pullNumber, expectedHeadSha, token, fetchImpl = fetch }) {
   validateHeadSha(expectedHeadSha);
   const pullRequest = await fetchPullRequest({ repository, pullNumber, token, fetchImpl });
@@ -499,6 +937,9 @@ async function runPullRequestMetadata({
   expectedHeadSha,
   token,
   apply = false,
+  includeReport = false,
+  botLogin = BOT_LOGIN,
+  runId = null,
   fetchImpl = fetch
 }) {
   const { pullRequest, files, analysis } = await analyzePullRequest({
@@ -509,20 +950,42 @@ async function runPullRequestMetadata({
     fetchImpl
   });
 
+  const report = includeReport ? renderPullRequestReport(analysis) : null;
   let latestPullRequest = pullRequest;
   let plan = planSizeLabelChanges(
     latestPullRequest.labels.map(label => label.name),
     analysis.size.label
   );
+  let comments = null;
+  let commentPlan = null;
+  if (includeReport) {
+    comments = await fetchPullRequestComments({ repository, pullNumber, token, fetchImpl });
+    commentPlan = planReportComment({ comments, desiredBody: report, botLogin });
+  }
   let applied = false;
+  let appliedLabels = false;
+  let appliedComment = false;
 
-  if (apply && plan.changed) {
+  if (apply && (plan.changed || (commentPlan && commentPlan.changed))) {
     latestPullRequest = await fetchPullRequest({ repository, pullNumber, token, fetchImpl });
     assertPullRequestIsCurrent(latestPullRequest, expectedHeadSha);
+    if (runId !== null) {
+      await assertWorkflowRunIsCurrent({
+        repository,
+        runId,
+        headSha: expectedHeadSha,
+        token,
+        fetchImpl
+      });
+    }
     plan = planSizeLabelChanges(
       latestPullRequest.labels.map(label => label.name),
       analysis.size.label
     );
+    if (includeReport) {
+      comments = await fetchPullRequestComments({ repository, pullNumber, token, fetchImpl });
+      commentPlan = planReportComment({ comments, desiredBody: report, botLogin });
+    }
 
     if (plan.changed) {
       await applyLabelPlan({
@@ -533,6 +996,19 @@ async function runPullRequestMetadata({
         plan
       });
       applied = true;
+      appliedLabels = true;
+    }
+    if (commentPlan && commentPlan.changed) {
+      await applyCommentPlan({
+        repository,
+        pullNumber,
+        token,
+        fetchImpl,
+        plan: commentPlan,
+        body: report
+      });
+      applied = true;
+      appliedComment = true;
     }
   }
 
@@ -541,21 +1017,32 @@ async function runPullRequestMetadata({
     files,
     analysis,
     plan,
+    commentPlan,
+    comments,
+    report,
     applied,
+    appliedLabels,
+    appliedComment,
     mode: apply ? 'apply' : 'dry-run'
   };
 }
 
 function formatResult(result, pullNumber) {
-  const { analysis, plan, applied, mode } = result;
+  const { analysis, plan, commentPlan, report, applied, mode } = result;
   const lines = [
     `PR #${pullNumber} size: ${analysis.size.label || 'unrated'}`,
     `Meaningful lines: ${analysis.size.lines} (${analysis.size.basis}${analysis.size.zeroNoise ? ', zero noise' : ''})`,
     `Categories: ${CATEGORY_NAMES.map(name => `${name}=${analysis.categories[name].churn}`).join(', ')}`,
     `${mode === 'apply' ? 'Apply' : 'Dry-run'} plan: add=[${plan.add.join(', ')}] remove=[${plan.remove.join(', ')}]`
   ];
+  if (commentPlan) {
+    lines.push(`Comment plan: ${commentPlan.action} target=${commentPlan.targetId === null ? 'none' : commentPlan.targetId} delete=[${commentPlan.deleteIds.join(', ')}]`);
+  }
   if (mode === 'apply') {
-    lines.push(applied ? 'Labels updated' : 'No label changes needed');
+    lines.push(applied ? `Updated (labels=${result.appliedLabels}, comment=${result.appliedComment})` : 'No metadata changes needed');
+  }
+  if (report) {
+    lines.push('', report.trimEnd());
   }
   return `${lines.join('\n')}\n`;
 }
@@ -572,7 +1059,9 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     pullNumber,
     expectedHeadSha: env.PR_HEAD_SHA,
     token: env.GH_TOKEN,
-    apply
+    apply,
+    includeReport: true,
+    runId: env.GITHUB_RUN_ID || null
   });
 
   process.stdout.write(formatResult(result, pullNumber));
@@ -583,6 +1072,10 @@ module.exports = {
   CATEGORY_NAMES,
   SIZE_LABEL_DEFINITIONS,
   SIZE_THRESHOLDS,
+  REPORT_MARKER,
+  BOT_LOGIN,
+  RISK_RULES_VERSION,
+  RISK_RULES,
   IncompleteMetadataError,
   StalePullRequestError,
   classifyPath,
@@ -591,11 +1084,17 @@ module.exports = {
   analyzePullRequestFiles,
   isManagedSizeLabel,
   planSizeLabelChanges,
+  renderPullRequestReport,
   validateRepository,
   validatePullNumber,
   validateHeadSha,
   fetchPullRequest,
+  assertWorkflowRunIsCurrent,
   fetchPullRequestFiles,
+  fetchPullRequestComments,
+  isManagedReportComment,
+  planReportComment,
+  applyCommentPlan,
   assertPullRequestIsCurrent,
   analyzePullRequest,
   applyLabelPlan,
@@ -607,7 +1106,7 @@ module.exports = {
 if (require.main === module) {
   main().catch(error => {
     if (error instanceof StalePullRequestError) {
-      console.warn(`Skipping PR metadata without label changes: ${error.message}`);
+      console.warn(`Skipping PR metadata without writes: ${error.message}`);
       return;
     }
     console.error(`Error: ${error.message}`);

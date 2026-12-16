@@ -5,13 +5,18 @@ const path = require('node:path');
 const {
   SIZE_LABEL_DEFINITIONS,
   SIZE_THRESHOLDS,
+  REPORT_MARKER,
+  BOT_LOGIN,
   IncompleteMetadataError,
   StalePullRequestError,
   selectSizeLabel,
   analyzePullRequestFiles,
   planSizeLabelChanges,
+  renderPullRequestReport,
   fetchPullRequest,
   fetchPullRequestFiles,
+  fetchPullRequestComments,
+  planReportComment,
   analyzePullRequest,
   runPullRequestMetadata
 } = require('../scripts/ci/pr-metadata.js');
@@ -54,9 +59,17 @@ function pullRequest(overrides = {}) {
 function createFakeGitHub({
   pullRequestResponse = pullRequest(),
   filePages = [[]],
+  comments = [],
+  workflowRuns = [],
   onCall
 } = {}) {
-  const state = { pullRequest: pullRequestResponse, filePages };
+  const state = {
+    pullRequest: pullRequestResponse,
+    filePages,
+    comments: comments.map(comment => ({ ...comment })),
+    workflowRuns,
+    nextCommentId: Math.max(0, ...comments.map(comment => comment.id || 0)) + 1
+  };
   const calls = [];
 
   const fetchImpl = async (url, init = {}) => {
@@ -95,6 +108,37 @@ function createFakeGitHub({
         ? `<https://api.github.com/repositories/1/pulls/42/files?per_page=100&page=${index + 2}>; rel="next"`
         : '';
       return jsonResponse(page || [], { link });
+    }
+
+    if (method === 'GET' && /\/actions\/workflows\/pr-metadata\.yml\/runs\?/.test(url)) {
+      return jsonResponse({ total_count: state.workflowRuns.length, workflow_runs: state.workflowRuns });
+    }
+
+    if (method === 'GET' && /\/issues\/\d+\/comments\?per_page=100&page=\d+$/.test(url)) {
+      return jsonResponse(state.comments);
+    }
+    if (method === 'POST' && /\/issues\/\d+\/comments$/.test(url)) {
+      const comment = {
+        id: state.nextCommentId,
+        body: call.body.body,
+        user: { login: BOT_LOGIN, type: 'Bot' }
+      };
+      state.nextCommentId += 1;
+      state.comments.push(comment);
+      return jsonResponse(comment, { status: 201 });
+    }
+    const commentMatch = url.match(/\/issues\/comments\/(\d+)$/);
+    if (method === 'PATCH' && commentMatch) {
+      const comment = state.comments.find(item => item.id === Number(commentMatch[1]));
+      if (!comment) {
+        return jsonResponse({ message: 'not found' }, { status: 404 });
+      }
+      comment.body = call.body.body;
+      return jsonResponse(comment);
+    }
+    if (method === 'DELETE' && commentMatch) {
+      state.comments = state.comments.filter(item => item.id !== Number(commentMatch[1]));
+      return jsonResponse(null, { status: 204 });
     }
 
     if (method === 'POST' && /\/issues\/\d+\/labels$/.test(url)) {
@@ -552,6 +596,353 @@ test('dry-run and apply plans are idempotent and preserve manual labels', async 
   assert.equal(repeat.calls.some(call => call.method !== 'GET'), false);
 });
 
+test('test declaration delta counts only test/ and feedback-bot/test/ declarations', () => {
+  const analysis = analyzePullRequestFiles([
+    file('test/main.test.js', 4, 3, {
+      patch: [
+        '@@ -1,5 +1,6 @@',
+        '-beforeEach(() => {});',
+        "-test('old', () => {});",
+        "-describe.skip('old group', () => {});",
+        "+test('new', () => {});",
+        "+it('extra', () => {});",
+        "+describe.only('group', () => {});",
+        '+beforeEach(() => {});'
+      ].join('\n')
+    }),
+    file('feedback-bot/test/bot.test.js', 1, 0, {
+      patch: "@@ -1 +1,2 @@\n+test('bot', () => {});"
+    }),
+    file('test/fixtures/ci/sample.js', 2, 0, {
+      patch: "@@ -0,0 +1,2 @@\n+test('fixture', () => {});\n+describe('fixture group', () => {});"
+    }),
+    file('dist/remanga-extension.user.js', 1, 0, {
+      patch: "@@ -0,0 +1 @@\n+test('dist', () => {});"
+    }),
+    file('package-lock.json', 1, 0, {
+      patch: "@@ -0,0 +1 @@\n+test('lockfile', () => {});"
+    })
+  ]);
+
+  assert.deepEqual(analysis.testDelta, {
+    added: 4,
+    removed: 2,
+    net: 2,
+    files: 2,
+    partial: false,
+    missingPatchFiles: 0
+  });
+});
+
+test('missing or truncated test patches are reported as partial and unknown', () => {
+  const missing = analyzePullRequestFiles([
+    file('test/main.test.js', 5, 2)
+  ]);
+  assert.equal(missing.testDelta.partial, true);
+  assert.equal(missing.testDelta.missingPatchFiles, 1);
+  assert.equal(missing.testDelta.added, 0);
+  assert.equal(missing.testDelta.removed, 0);
+  assert.match(renderPullRequestReport(missing), /Test delta:\*\* unknown \(partial patch; visible \+0 \/ -0/);
+
+  const truncated = analyzePullRequestFiles([
+    file('test/main.test.js', 10, 0, {
+      patch: "@@ -1 +1,3 @@\n+test('visible', () => {});\n+const x = 1;"
+    })
+  ]);
+  assert.equal(truncated.testDelta.partial, true);
+  assert.equal(truncated.testDelta.missingPatchFiles, 0);
+  assert.equal(truncated.testDelta.added, 1);
+});
+
+test('risk classifier uses versioned rules and ignores generated-only diffs', () => {
+  const high = analyzePullRequestFiles([
+    file('src/core/ApiClient.js', 1, 1),
+    file('src/core/Config.js', 1, 0),
+    file('feedback-bot/src/database/migrations/001.sql', 1, 0),
+    file('.github/workflows/ci.yml', 1, 0)
+  ]);
+  assert.equal(high.risk.version, 1);
+  assert.equal(high.risk.level, 'high');
+  assert.deepEqual(high.risk.reasons.map(reason => reason.code), [
+    'api-auth',
+    'storage-migrations',
+    'bot-db-security',
+    'ci-release-build'
+  ]);
+
+  const generatedOnly = analyzePullRequestFiles([
+    file('dist/remanga-extension.user.js', 100, 50),
+    file('package-lock.json', 100, 50)
+  ]);
+  assert.equal(generatedOnly.risk.level, 'none');
+  assert.deepEqual(generatedOnly.risk.reasons, []);
+
+  const testOnly = analyzePullRequestFiles([
+    file('test/auth.test.js', 5, 0),
+    file('docs/token-guide.md', 5, 0)
+  ]);
+  assert.equal(testOnly.risk.level, 'none');
+
+  const pureRename = analyzePullRequestFiles([
+    file('docs/api.md', 0, 0, {
+      previous_filename: 'src/core/ApiClient.js',
+      status: 'renamed'
+    })
+  ]);
+  assert.equal(pureRename.risk.level, 'none');
+});
+
+test('report output snapshot includes marker, categories, components, size, test delta and risk', () => {
+  const files = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'ci', 'pr-report-files.json'), 'utf8'));
+  const analysis = analyzePullRequestFiles(files);
+  const expected = [
+    REPORT_MARKER,
+    '## PR triage report (advisory)',
+    '',
+    '> Advisory report, not a merge gate. Generated from trusted GitHub metadata; no PR code executed.',
+    '',
+    '**Size:** size:XS (6 meaningful lines; basis: production; zero noise: no)',
+    '**Risk:** high — API/Auth/Credentials (api-auth, 1 file); Storage/Migrations (storage-migrations, 1 file); Feedback-bot DB/Security (bot-db-security, 1 file) (rules v1)',
+    '**Test delta:** +2 / -1 / net +1 (declarations only, not coverage)',
+    '',
+    '### Categories',
+    '',
+    '| Category | Files | Added | Deleted | Churn |',
+    '| --- | ---: | ---: | ---: | ---: |',
+    '| production | 1 | 3 | 1 | 4 |',
+    '| tests | 1 | 2 | 1 | 3 |',
+    '| docs | 0 | 0 | 0 | 0 |',
+    '| lockfiles | 0 | 0 | 0 | 0 |',
+    '| generated | 1 | 20 | 10 | 30 |',
+    '| migrations | 1 | 2 | 0 | 2 |',
+    '',
+    '### Components',
+    '',
+    '| Component | Files | Churn |',
+    '| --- | ---: | ---: |',
+    '| core | 1 | 4 |',
+    '| feedback-bot | 1 | 2 |',
+    '| generated | 1 | 30 |',
+    '| tests | 1 | 3 |',
+    ''
+  ].join('\n');
+  assert.equal(renderPullRequestReport(analysis), expected);
+});
+
+test('sticky comment publishes once, updates only bot marker comment, and is idempotent', async () => {
+  const first = createFakeGitHub({
+    pullRequestResponse: pullRequest({
+      changed_files: 1,
+      labels: [{ name: 'size:M' }],
+      title: '<script>alert(1)</script>',
+      body: '<!-- remanga-ext:pr-report:v1 --> untrusted PR body'
+    }),
+    filePages: [[file('src/main.js', 30, 0)]]
+  });
+
+  const dryRun = await runPullRequestMetadata({
+    repository: 'dev-leva1/remanga-ext',
+    pullNumber: 42,
+    expectedHeadSha: HEAD_SHA,
+    token: 'test-token',
+    includeReport: true,
+    fetchImpl: first.fetchImpl
+  });
+  assert.equal(dryRun.mode, 'dry-run');
+  assert.equal(dryRun.applied, false);
+  assert.equal(dryRun.commentPlan.action, 'create');
+  assert.match(dryRun.report, new RegExp(REPORT_MARKER));
+  assert.equal(dryRun.report.includes('<script>'), false);
+  assert.equal(dryRun.report.includes('untrusted PR body'), false);
+  assert.equal(first.calls.some(call => call.method !== 'GET'), false);
+
+  const applied = await runPullRequestMetadata({
+    repository: 'dev-leva1/remanga-ext',
+    pullNumber: 42,
+    expectedHeadSha: HEAD_SHA,
+    token: 'test-token',
+    apply: true,
+    includeReport: true,
+    fetchImpl: first.fetchImpl
+  });
+  assert.equal(applied.appliedComment, true);
+  assert.equal(applied.appliedLabels, false);
+  assert.equal(first.state.comments.length, 1);
+  assert.equal(first.state.comments[0].body, applied.report);
+  assert.equal(first.state.comments[0].user.login, BOT_LOGIN);
+  const postCalls = first.calls.filter(call => call.method === 'POST' && /\/issues\/42\/comments$/.test(call.url));
+  assert.equal(postCalls.length, 1);
+
+  const callsBeforeRepeat = first.calls.length;
+  const repeat = await runPullRequestMetadata({
+    repository: 'dev-leva1/remanga-ext',
+    pullNumber: 42,
+    expectedHeadSha: HEAD_SHA,
+    token: 'test-token',
+    apply: true,
+    includeReport: true,
+    fetchImpl: first.fetchImpl
+  });
+  assert.equal(repeat.applied, false);
+  assert.equal(repeat.commentPlan.action, 'noop');
+  assert.equal(first.calls.slice(callsBeforeRepeat).some(call => call.method !== 'GET'), false);
+});
+
+test('duplicate bot markers are deduplicated and human marker comments are untouched', async () => {
+  const desiredBody = `${REPORT_MARKER}\nreport\n`;
+  const initialComments = [
+    { id: 1, body: `${REPORT_MARKER}\nold\n`, user: { login: BOT_LOGIN, type: 'Bot' } },
+    { id: 2, body: `${REPORT_MARKER}\nold duplicate\n`, user: { login: BOT_LOGIN, type: 'Bot' } },
+    { id: 3, body: `${REPORT_MARKER}\nhuman copy\n`, user: { login: 'maintainer', type: 'User' } }
+  ];
+  const plan = planReportComment({ comments: initialComments, desiredBody });
+  assert.equal(plan.action, 'update');
+  assert.equal(plan.targetId, 1);
+  assert.deepEqual(plan.deleteIds, [2]);
+  assert.equal(plan.bodyChanged, true);
+  assert.equal(plan.changed, true);
+
+  const github = createFakeGitHub({
+    pullRequestResponse: pullRequest({ changed_files: 1, labels: [{ name: 'size:M' }] }),
+    filePages: [[file('src/main.js', 30, 0)]],
+    comments: initialComments
+  });
+  const result = await runPullRequestMetadata({
+    repository: 'dev-leva1/remanga-ext',
+    pullNumber: 42,
+    expectedHeadSha: HEAD_SHA,
+    token: 'test-token',
+    apply: true,
+    includeReport: true,
+    fetchImpl: github.fetchImpl
+  });
+
+  assert.equal(result.appliedComment, true);
+  const writes = github.calls.filter(call => call.method !== 'GET');
+  assert.deepEqual(writes.map(call => call.method), ['PATCH', 'DELETE']);
+  assert.match(writes[0].url, /\/issues\/comments\/1$/);
+  assert.match(writes[1].url, /\/issues\/comments\/2$/);
+  assert.equal(github.state.comments.length, 2);
+  assert.equal(github.state.comments.find(comment => comment.id === 1).body, result.report);
+  assert.equal(github.state.comments.find(comment => comment.id === 3).body, `${REPORT_MARKER}\nhuman copy\n`);
+});
+
+test('stale head and comment API errors abort report writes', async () => {
+  const stale = createFakeGitHub({
+    pullRequestResponse: pullRequest({
+      changed_files: 1,
+      head: { sha: OTHER_SHA },
+      labels: [{ name: 'size:XS' }]
+    }),
+    filePages: [[file('src/main.js', 30, 0)]]
+  });
+  await assert.rejects(
+    runPullRequestMetadata({
+      repository: 'dev-leva1/remanga-ext',
+      pullNumber: 42,
+      expectedHeadSha: HEAD_SHA,
+      token: 'test-token',
+      apply: true,
+      includeReport: true,
+      fetchImpl: stale.fetchImpl
+    }),
+    StalePullRequestError
+  );
+  assert.equal(stale.calls.some(call => call.method !== 'GET'), false);
+
+  let commentReads = 0;
+  const race = createFakeGitHub({
+    pullRequestResponse: pullRequest({ changed_files: 1, labels: [{ name: 'size:M' }] }),
+    filePages: [[file('src/main.js', 30, 0)]],
+    onCall(call) {
+      if (call.method === 'GET' && /\/issues\/42\/comments/.test(call.url)) {
+        commentReads += 1;
+        if (commentReads === 2) {
+          return jsonResponse([]);
+        }
+      }
+      if (call.method === 'GET' && /\/pulls\/42$/.test(call.url) && commentReads > 0) {
+        return jsonResponse(pullRequest({
+          changed_files: 1,
+          head: { sha: OTHER_SHA },
+          labels: [{ name: 'size:M' }]
+        }));
+      }
+      return null;
+    }
+  });
+  await assert.rejects(
+    runPullRequestMetadata({
+      repository: 'dev-leva1/remanga-ext',
+      pullNumber: 42,
+      expectedHeadSha: HEAD_SHA,
+      token: 'test-token',
+      apply: true,
+      includeReport: true,
+      fetchImpl: race.fetchImpl
+    }),
+    StalePullRequestError
+  );
+  assert.equal(race.calls.some(call => call.method !== 'GET'), false);
+
+  const staleRun = createFakeGitHub({
+    pullRequestResponse: pullRequest({ changed_files: 1, labels: [{ name: 'size:M' }] }),
+    filePages: [[file('src/main.js', 30, 0)]],
+    workflowRuns: [{ id: 100 }, { id: 200 }]
+  });
+  await assert.rejects(
+    runPullRequestMetadata({
+      repository: 'dev-leva1/remanga-ext',
+      pullNumber: 42,
+      expectedHeadSha: HEAD_SHA,
+      token: 'test-token',
+      apply: true,
+      includeReport: true,
+      runId: 100,
+      fetchImpl: staleRun.fetchImpl
+    }),
+    error => error instanceof StalePullRequestError && /newer run 200/.test(error.message)
+  );
+  assert.equal(staleRun.calls.some(call => call.method !== 'GET'), false);
+
+  const currentRun = createFakeGitHub({
+    pullRequestResponse: pullRequest({ changed_files: 1, labels: [{ name: 'size:M' }] }),
+    filePages: [[file('src/main.js', 30, 0)]],
+    workflowRuns: [{ id: 100 }, { id: 200 }]
+  });
+  const currentRunResult = await runPullRequestMetadata({
+    repository: 'dev-leva1/remanga-ext',
+    pullNumber: 42,
+    expectedHeadSha: HEAD_SHA,
+    token: 'test-token',
+    apply: true,
+    includeReport: true,
+    runId: 200,
+    fetchImpl: currentRun.fetchImpl
+  });
+  assert.equal(currentRunResult.appliedComment, true);
+
+  const malformed = createFakeGitHub({
+    pullRequestResponse: pullRequest({ changed_files: 1, labels: [{ name: 'size:M' }] }),
+    filePages: [[file('src/main.js', 30, 0)]],
+    onCall(call) {
+      if (call.method === 'GET' && /\/issues\/42\/comments/.test(call.url)) {
+        return jsonResponse([{ id: 'bad' }]);
+      }
+      return null;
+    }
+  });
+  await assert.rejects(
+    fetchPullRequestComments({
+      repository: 'dev-leva1/remanga-ext',
+      pullNumber: 42,
+      token: 'test-token',
+      fetchImpl: malformed.fetchImpl
+    }),
+    IncompleteMetadataError
+  );
+});
+
 function writePermissions(source) {
   return source.split('\n')
     .map(line => line.replace(/#.*/, '').trim())
@@ -568,10 +959,15 @@ test('trusted PR metadata workflow is default-branch only and dry-run by default
   assert.match(source, /--apply/);
   assert.match(source, /if: vars\.PR_METADATA_APPLY == 'true'/);
   assert.equal(source.includes('pull_request.head.ref'), false);
+  assert.equal(source.includes('pull_request.title'), false);
+  assert.equal(source.includes('pull_request.body'), false);
   assert.equal(source.includes('ref: ${{'), false);
   assert.deepEqual(writePermissions(source), ['pull-requests: write']);
+  assert.match(source, /actions: read/);
+  assert.match(source, /GITHUB_RUN_ID: \$\{\{ github\.run_id \}\}/);
   assert.match(source, /ref: main/);
   assert.equal((source.match(/ref: main/g) || []).length, (source.match(/uses: actions\/checkout@/g) || []).length);
+  assert.equal((source.match(/scripts\/ci\/pr-metadata\.js/g) || []).length, 2);
 
   assert.throws(
     () => assertTrustedPrMetadataWorkflow(
