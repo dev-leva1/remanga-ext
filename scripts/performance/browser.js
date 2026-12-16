@@ -2,7 +2,7 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
-const { spawn, spawnSync } = require('child_process');
+const { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PERF_FIXTURE_DIR = path.join(ROOT, 'test', 'fixtures', 'performance');
@@ -140,36 +140,45 @@ function startFixtureServer() {
   });
 }
 
-function probeBrowser(candidate) {
-  // A wrapper such as an Ubuntu snap stub can hang on --version; never block CI indefinitely.
-  const probe = spawnSync(candidate, ['--version'], {
-    encoding: 'utf8',
-    timeout: 5000
-  });
-  if (probe.error && probe.error.code === 'ETIMEDOUT') {
-    return { timedOut: true, version: null };
+function isExecutable(candidate) {
+  try {
+    fs.accessSync(candidate, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
   }
-  if (probe.status === 0) {
-    return { timedOut: false, version: (probe.stdout || '').trim() };
+}
+
+function resolveExecutable(candidate) {
+  if (candidate.includes(path.sep)) {
+    return isExecutable(candidate) ? candidate : null;
   }
-  return { timedOut: false, version: null };
+  const searchPath = process.env.PATH || '';
+  for (const directory of searchPath.split(path.delimiter)) {
+    if (!directory) {
+      continue;
+    }
+    const fullPath = path.join(directory, candidate);
+    if (isExecutable(fullPath)) {
+      return fullPath;
+    }
+  }
+  return null;
 }
 
 function findBrowser() {
+  // Do not probe with `--version`: on CI CHROME_BIN may be a wrapper whose child keeps
+  // inherited pipes open, and previously spawnSync blocked the whole job indefinitely.
   const envNames = ['CHROME_BIN', 'CHROMIUM_BIN', 'GOOGLE_CHROME_BIN'];
   for (const name of envNames) {
     const candidate = process.env[name];
     if (!candidate) {
       continue;
     }
-    const probe = probeBrowser(candidate);
-    if (probe.timedOut) {
-      throw new Error(`Браузер из ${name} не ответил на --version за 5с: ${candidate}`);
+    if (!isExecutable(candidate)) {
+      throw new Error(`Браузер из ${name} недоступен или не исполняемый: ${candidate}`);
     }
-    if (probe.version !== null) {
-      return { path: candidate, version: probe.version };
-    }
-    throw new Error(`Браузер из ${name} недоступен: ${candidate}`);
+    return { path: candidate, version: null };
   }
 
   const candidates = [
@@ -181,11 +190,10 @@ function findBrowser() {
     '/usr/bin/chromium'
   ];
   for (const candidate of candidates) {
-    const probe = probeBrowser(candidate);
-    if (probe.timedOut || probe.version === null) {
-      continue;
+    const resolved = resolveExecutable(candidate);
+    if (resolved) {
+      return { path: resolved, version: null };
     }
-    return { path: candidate, version: probe.version };
   }
 
   throw new Error('Не найден Chromium/Chrome для performance harness; задайте CHROME_BIN');
@@ -328,6 +336,7 @@ async function launchBrowser() {
   const args = [
     '--headless=new',
     '--no-sandbox',
+    '--disable-setuid-sandbox',
     '--disable-gpu',
     '--disable-dev-shm-usage',
     '--disable-extensions',
@@ -521,7 +530,7 @@ async function runBrowserScenarios({ samples = 7, scenarios = Object.keys(SCENAR
     return {
       browser: {
         path: browser.browser.path,
-        version: browser.browser.version,
+        version: browser.versionInfo.product || browser.browser.version || null,
         product: browser.versionInfo.product,
         protocolVersion: browser.versionInfo.protocolVersion
       },
