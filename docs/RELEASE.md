@@ -40,7 +40,7 @@ git push origin "refs/tags/$TAG"
 Workflow `.github/workflows/release.yml`:
 
 1. `verify` вызывает полный CI (`.github/workflows/ci.yml`) на коммите тега.
-2. `publish` до установки зависимостей проверяет через `scripts/ci/validate-release-context.js`, что репозиторий, событие tag push, `TAG`/ref и коммит в истории `main` соответствуют ожидаемым (границы доверия — в [SECURITY.md](SECURITY.md#модель-доверия-ci-для-публичных-pr)).
+2. `publish` до установки зависимостей чекаутит `main` в `trust/` и оттуда запускает `scripts/ci/validate-release-context.js`: проверяются репозиторий, событие tag push, `TAG`/ref и коммит в истории `main` (границы доверия — в [SECURITY.md](SECURITY.md#модель-доверия-ci-для-публичных-pr)).
 3. `publish` проверяет формат тега, совпадение с `package.json` и `package-lock.json` и отсутствие существующего релиза `TAG`.
 4. Пересобирает проект, проверяет `git diff --exit-code -- dist` и `node --check dist/remanga-extension.user.js`.
 5. Генерирует заголовок и заметки из `CHANGELOG.md`, создаёт `dist/SHA256SUMS.txt`.

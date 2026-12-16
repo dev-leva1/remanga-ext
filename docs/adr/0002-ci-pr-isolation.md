@@ -8,7 +8,7 @@ status: accepted
 
 Candidate jobs (`ci.yml`, `codeql.yml`) выполняют код PR только через `pull_request` на GitHub-hosted runner без секретов, с минимальными permissions и `persist-credentials: false`; npm cache для PR отключён. `pull_request_target` и `workflow_run` запрещены политикой и тестами, чтобы PR-код никогда не исполнялся с write-token. CodeQL сохраняет анализ fork PR и документирует единственное необходимое write-исключение `security-events: write`.
 
-Единственный привилегированный publisher — `release.yml` на защищённом теге `vX.Y.Z`. Он не использует PR-метаданные и artifacts, а до установки зависимостей проверяет репозиторий, событие `push`, тип/формат `refs/tags`, совпадение `TAG` с ref и вхождение коммита в историю `main` через GitHub compare API (`scripts/ci/validate-release-context.js`). Тег должен указывать на коммит из `main`; сборка и публикация идут из проверенного кода тега после полного CI.
+Единственный привилегированный publisher — `release.yml` на защищённом теге `vX.Y.Z`. Он не использует PR-метаданные и artifacts. До установки зависимостей publisher отдельно чекаутит `main` в `trust/` и запускает оттуда `scripts/ci/validate-release-context.js`: проверяются репозиторий, событие `push`, тип/формат `refs/tags`, совпадение `TAG` с ref и вхождение коммита в историю `main` через GitHub compare API. Затем чекаутится тег, который обязан указывать на коммит из `main`; сборка и публикация идут из проверенного кода тега после полного CI.
 
 ## Рассмотренные варианты
 

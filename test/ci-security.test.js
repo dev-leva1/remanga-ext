@@ -33,17 +33,17 @@ test('fork repository push is rejected', () => {
   );
 });
 
-test('stale or closed pull_request event is rejected', () => {
+test('stale or closed pull_request event is rejected at the event gate', () => {
   assert.throws(
     () => validateReleaseContext(readJsonFixture('stale-closed-pr.json')),
-    /tag push event/
+    /Release requires a tag push event, got 'pull_request'/
   );
 });
 
-test('workflow_run event is rejected as publisher input', () => {
+test('workflow_run event is rejected even with tag-like ref and tag inputs', () => {
   assert.throws(
     () => validateReleaseContext(readJsonFixture('spoofed-workflow-run.json')),
-    /tag push event/
+    /Release requires a tag push event, got 'workflow_run'/
   );
 });
 
@@ -95,6 +95,22 @@ test('malicious workflow fixtures are rejected by the workflow policy', () => {
     () => assertWorkflowPolicy(readFixture('malicious-workflow-run.yml'), 'malicious-workflow-run.yml'),
     /workflow_run is forbidden/
   );
+  assert.throws(
+    () => assertWorkflowPolicy('on: { pull_request_target: {} }\npermissions: {}\n', 'flow-trigger.yml'),
+    /pull_request_target is forbidden/
+  );
+  assert.throws(
+    () => assertWorkflowPolicy('on: pull_request_target\npermissions: {}\n', 'scalar-trigger.yml'),
+    /pull_request_target is forbidden/
+  );
+  assert.throws(
+    () => assertWorkflowPolicy('on: push\njobs:\n  a:\n    permissions: {}\n', 'nested-permissions.yml'),
+    /top-level permissions must default to empty/
+  );
+  assert.throws(
+    () => assertWorkflowPolicy('on: push\npermissions: {}\njobs:\n  a:\n    steps:\n      - run: echo ${{ secrets.TOKEN }}\n', 'secret-ref.yml'),
+    /workflow secrets are forbidden/
+  );
 });
 
 test('repository workflows satisfy the CI trust policy', () => {
@@ -105,19 +121,19 @@ test('repository workflows satisfy the CI trust policy', () => {
   }
 });
 
+function writePermissions(source) {
+  return source.split('\n')
+    .map(line => line.replace(/#.*/, '').trim())
+    .filter(line => /^[a-z-]+:\s*write$/.test(line))
+    .sort();
+}
+
 test('candidate workflows use read-only permissions, no secrets, and no PR npm cache', () => {
   const ci = fs.readFileSync(path.join(workflowsDir, 'ci.yml'), 'utf8');
   const codeql = fs.readFileSync(path.join(workflowsDir, 'codeql.yml'), 'utf8');
 
-  for (const [name, source] of [['ci.yml', ci], ['codeql.yml', codeql]]) {
-    assert.equal(/\$\{\{\s*secrets\./.test(source), false, `${name} must not reference secrets`);
-  }
-
-  assert.equal(/: write\b/.test(ci), false, 'ci.yml must not request write permissions');
-  assert.deepEqual(
-    codeql.split('\n').map(line => line.trim()).filter(line => /: write$/.test(line) && !line.startsWith('#')),
-    ['security-events: write']
-  );
+  assert.deepEqual(writePermissions(ci), [], 'ci.yml must not request write permissions');
+  assert.deepEqual(writePermissions(codeql), ['security-events: write']);
   assert.match(ci, /cache: \$\{\{ github\.event_name != 'pull_request' && 'npm' \|\| '' \}\}/);
 
   for (const [name, source] of [['ci.yml', ci], ['codeql.yml', codeql]]) {
@@ -129,13 +145,28 @@ test('candidate workflows use read-only permissions, no secrets, and no PR npm c
 
 test('release publisher validates context before installing dependencies and targets only tags', () => {
   const release = fs.readFileSync(path.join(workflowsDir, 'release.yml'), 'utf8');
+  const trustedCheckout = release.indexOf('name: Checkout trusted default-branch validation code');
   const contextStep = release.indexOf('name: Validate release context');
+  const tagCheckout = release.indexOf('name: Checkout release tag');
   const installStep = release.indexOf('name: Install dependencies');
 
+  assert.ok(trustedCheckout !== -1);
   assert.ok(contextStep !== -1);
+  assert.ok(tagCheckout !== -1);
   assert.ok(installStep !== -1);
-  assert.ok(contextStep < installStep, 'context validation must run before npm ci');
+  assert.ok(trustedCheckout < contextStep && contextStep < tagCheckout && contextStep < installStep);
+  assert.match(release, /ref: main\n\s+path: trust/);
+  assert.match(release, /run: node trust\/scripts\/ci\/validate-release-context\.js/);
   assert.match(release, /tags:\s*\n\s+- 'v\*\.\*\.\*'/);
-  assert.equal(/\$\{\{\s*secrets\./.test(release), false, 'release.yml must not reference secrets');
+  assert.deepEqual(writePermissions(release), [
+    'artifact-metadata: write',
+    'attestations: write',
+    'contents: write',
+    'id-token: write'
+  ]);
   assert.doesNotMatch(release, /github\.event\.pull_request/);
+
+  const checkouts = release.match(/uses: actions\/checkout@/g) || [];
+  const safeCheckouts = release.match(/persist-credentials: false/g) || [];
+  assert.equal(safeCheckouts.length, checkouts.length, 'release.yml: every checkout must disable persisted credentials');
 });

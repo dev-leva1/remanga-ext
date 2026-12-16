@@ -1,22 +1,22 @@
 const FORBIDDEN_PATTERNS = [
   {
-    pattern: /^\s*['"]?pull_request_target['"]?\s*:/m,
+    pattern: /\bpull_request_target\b/,
     message: 'pull_request_target is forbidden'
   },
   {
-    pattern: /^\s*['"]?workflow_run['"]?\s*:/m,
+    pattern: /\bworkflow_run\b/,
     message: 'workflow_run is forbidden'
   },
   {
-    pattern: /\bsecrets\s*:\s*inherit\b/,
-    message: 'secrets: inherit is forbidden'
+    pattern: /\bsecrets\s*:\s*inherit\b|\$\{\{\s*secrets\./,
+    message: 'workflow secrets are forbidden'
   },
   {
-    pattern: /^\s*permissions\s*:\s*write-all\s*$/m,
+    pattern: /\bwrite-all\b/,
     message: 'write-all permissions are forbidden'
   },
   {
-    pattern: /^\s*runs-on\s*:.*self-hosted/m,
+    pattern: /\bself-hosted\b/,
     message: 'self-hosted runners are forbidden'
   },
   {
@@ -26,7 +26,7 @@ const FORBIDDEN_PATTERNS = [
 ];
 
 function assertWorkflowPolicy(source, name) {
-  if (!/^permissions\s*:\s*\{\}\s*$/m.test(source)) {
+  if (!/^permissions:\s*\{\}\s*(?:#.*)?$/m.test(source)) {
     throw new Error(`${name}: top-level permissions must default to empty`);
   }
 

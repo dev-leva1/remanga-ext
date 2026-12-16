@@ -31,7 +31,7 @@ docker build -t remanga-feedback-bot-ci feedback-bot
 | `npm run dev` | Сборка и подсказка об установке в Tampermonkey |
 | `npm run lint` | ESLint для всего репозитория (userscript, бот, тесты, скрипты) |
 | `npm run lint:fix` | Автоисправление ESLint; проверяйте diff |
-| `npm test` | Unit-тесты userscript, сборщика и release-notes (`node:test`) |
+| `npm test` | Unit-тесты userscript, сборщика, release-notes и CI-политик (`node:test`) |
 | `npm run test:bot` | Unit-тесты feedback-bot (`npm --prefix feedback-bot test`) |
 | `node --check dist/remanga-extension.user.js` | Проверка синтаксиса собранного userscript |
 | `git diff --exit-code -- dist` | Проверка воспроизводимости сборки (dist не расходится с исходниками) |
