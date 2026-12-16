@@ -59,15 +59,15 @@ docker build -t remanga-feedback-bot-ci feedback-bot
 
 ## CI-проверки
 
-Workflow `.github/workflows/ci.yml` запускается на pull request, push в `main`, merge queue и вызывается из release workflow. Границы доверия PR/форков, исключение CodeQL и ручные настройки GitHub описаны в [SECURITY.md](SECURITY.md#модель-доверия-ci-для-публичных-pr). Обязательные проверки для `main`:
+Workflow `.github/workflows/ci.yml` запускается на pull request, push в `main`, merge queue и вызывается из release workflow. Границы доверия PR/форков, исключение CodeQL и ручные настройки GitHub описаны в [SECURITY.md](SECURITY.md#модель-доверия-ci-для-публичных-pr). Проверки workflow CI:
 
 - `verify-26` и `verify-24` — матрица Node 26/24: `npm ci`, `npm run lint`, сборка с проверкой `git diff --exit-code -- dist`, `node --check`, `npm test`, установка и тесты feedback-bot, `docker build` образа feedback-bot, оба `npm audit --audit-level=low`.
-- `performance-report` — advisory performance-замеры на локальных fixtures (`node scripts/performance.js`): JSON/Markdown в artifact `performance-report` и step summary; в report-only не блокирует merge по бюджетам, но явно сообщает missing data/errors. Подробности и процесс перехода к gates — в [Performance budgets](#performance-budgets).
 - `gitleaks` — поиск секретов в git-истории с `.gitleaks.toml`.
 - `workflow-security` — `actionlint` и `zizmor` для файлов GitHub Actions.
 - `links` — проверка markdown-ссылок через lychee. В CI исключены `remanga.org` и зеркало `xn--80aaig9ahr.xn--c1avg` / `реманга.орг` (GitHub-раннеры получают 403); локально проверяйте ссылки на сайт отдельно.
 - `dependency-review` — проверка новых зависимостей в PR (блокирует уязвимости severity `low` и выше).
 - `codeql` — анализ `javascript-typescript` с `security-extended` в отдельном workflow `.github/workflows/codeql.yml` (PR, push в `main`, еженедельное расписание).
+- `performance-report` — **advisory** performance-замеры на локальных fixtures (`node scripts/performance.js`): JSON/Markdown в artifact `performance-report` и step summary; в report-only не блокирует merge по бюджетам, но явно сообщает missing data/errors. Не входит в обязательные required checks; подробности и процесс перехода к gates — в [Performance budgets](#performance-budgets).
 
 Локально воспроизводите релевантные проверки перед PR: lint, тесты userscript и feedback-bot, сборку с проверкой воспроизводимости `dist`, проверку синтаксиса, audit и Docker build бота.
 
@@ -101,10 +101,10 @@ Sticky-отчёт — advisory, не merge gate: содержит meaningful chu
 
 Сценарии и метрики:
 
-- `navigation` — repeated SPA-переходы (reader, title, profile, forum, guild-top, chapters): `initMs` (time-to-ready), `routeReinitMs` (cleanup + повторная инициализация после `pushState`), добавленные DOM nodes, дубликаты UI, cleanup observers/listeners/timers.
-- `chapters-list` — список глав и серия DOM mutation burst: добавленные nodes, callbacks observer, выполненные/запланированные debounce timers, API-запросы во время burst, дубликаты кнопок, cleanup.
-- `tooltip-hover-burst` — 30 быстрых hover-событий по аватарам: время показа tooltip, максимум tooltip-элементов, добавленные nodes, число timer schedules/executed и API-запросов, удаление после mouseout и cleanup.
-- `settings-open-close` — 10 циклов открытия/закрытия настроек: время рендера, добавленные nodes, дубли страниц, прирост DOM/observers, cleanup.
+- `navigation` — repeated SPA-переходы (reader, title, profile, forum, guild-top, chapters): `initMs` (time-to-ready), `routeReinitMs` (cleanup + повторная инициализация после `pushState`), добавленные DOM nodes, активные observers/listeners на ready, дубликаты UI, cleanup observers/listeners/timers.
+- `chapters-list` — список глав и серия DOM mutation burst: добавленные nodes, активные observers/listeners на ready, callbacks observer и длительность их работы, выполненные/запланированные debounce timers и длительность их работы, API-запросы во время burst, дубликаты кнопок, cleanup.
+- `tooltip-hover-burst` — 30 быстрых hover-событий по аватарам: время показа tooltip, максимум tooltip-элементов, добавленные nodes, активные observers/listeners на ready, число timer schedules/executed и API-запросов, удаление после mouseout и cleanup.
+- `settings-open-close` — 10 циклов открытия/закрытия настроек: время рендера, добавленные nodes, активные observers/listeners на ready, дубли страниц, прирост DOM/observers, cleanup.
 
 Сборка измеряется отдельно: `rawBytes` и `gzipBytes` (gzip level 9) файла `dist/`.
 

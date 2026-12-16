@@ -31,32 +31,6 @@
     return performance.now() - start;
   }
 
-  function currentRouteKey() {
-    const path = window.location.pathname;
-    if (path.includes('/chapters')) {
-      return 'chapters';
-    }
-    if (path.includes('/user/') && path.includes('/about')) {
-      return 'profile';
-    }
-    if (path.includes('/forum')) {
-      return 'forum';
-    }
-    if (path.includes('/guild/top')) {
-      return 'guild-top';
-    }
-    if (/^\/manga\/[^/]+\/\d+/.test(path)) {
-      return 'reader';
-    }
-    if (/^\/manga\/[^/]+(?:\/main)?\/?$/.test(path)) {
-      return 'title';
-    }
-    if (path === '/' || path === '/catalog' || path === '/manga') {
-      return 'catalog';
-    }
-    return 'other';
-  }
-
   function routeReady(route, expectedPath) {
     if (expectedPath !== undefined && window.location.pathname !== expectedPath) {
       return false;
@@ -121,9 +95,11 @@
   function diffCounters(before, after) {
     return {
       observerCallbacks: after.observerCallbacks - before.observerCallbacks,
+      observerCallbackDurationMs: after.observerCallbackDurationMs - before.observerCallbackDurationMs,
       mutationRecords: after.mutationRecords - before.mutationRecords,
       timersScheduled: after.timersScheduled - before.timersScheduled,
       timersExecuted: after.timersExecuted - before.timersExecuted,
+      timerCallbackDurationMs: after.timerCallbackDurationMs - before.timerCallbackDurationMs,
       timersCleared: after.timersCleared - before.timersCleared,
       apiRequests: after.apiRequests - before.apiRequests,
       listenersAdded: after.listenersAdded - before.listenersAdded,
@@ -132,7 +108,10 @@
   }
 
   const bootPromise = (async () => {
-    const route = currentRouteKey();
+    const route = document.body.dataset.route;
+    if (!route) {
+      throw new Error('Fixture не задал data-route на body');
+    }
     await waitUntil(() => routeReady(route, window.location.pathname), 5000, `boot ${route}`);
     return { bootReadyMs: performance.now() - perf.startedAt };
   })();
@@ -177,6 +156,8 @@
         initMs: boot.bootReadyMs,
         routeReinitMs,
         domNodesDelta: readySnapshot.domNodes - perf.fixtureDomNodes,
+        liveObserversAtReady: readySnapshot.liveObservers,
+        liveListenersAtReady: readySnapshot.liveListeners,
         duplicateUiElements,
         ...cleanup
       }
@@ -217,8 +198,12 @@
       metrics: {
         initMs: boot.bootReadyMs,
         domNodesDelta: before.domNodes - perf.fixtureDomNodes,
+        liveObserversAtReady: before.liveObservers,
+        liveListenersAtReady: before.liveListeners,
         mutationBurstObserverCallbacks: delta.observerCallbacks,
+        mutationBurstObserverCallbackMs: delta.observerCallbackDurationMs,
         mutationBurstTimerCallbacks: delta.timersExecuted,
+        mutationBurstTimerCallbackMs: delta.timerCallbackDurationMs,
         mutationBurstTimerSchedules: delta.timersScheduled,
         mutationBurstApiRequests: delta.apiRequests,
         duplicateUiElements,
@@ -283,6 +268,8 @@
         tooltipVisibleMs,
         maxTooltipElements,
         tooltipDomNodesAdded,
+        liveObserversAtReady: before.liveObservers,
+        liveListenersAtReady: before.liveListeners,
         hoverBurstTimersScheduled: delta.timersScheduled,
         hoverBurstTimersExecuted: delta.timersExecuted,
         hoverBurstApiRequests: delta.apiRequests,
@@ -343,6 +330,8 @@
         openMs,
         settingsOpenDomNodes,
         maxSettingsPages,
+        liveObserversAtReady: before.liveObservers,
+        liveListenersAtReady: before.liveListeners,
         openCloseDomNodesDelta: after.domNodes - before.domNodes,
         openCloseObserverDelta: after.liveObservers - before.liveObservers,
         duplicateUiElements,

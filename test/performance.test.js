@@ -7,6 +7,7 @@ const {
   DEFAULT_BUDGETS_PATH,
   DEFAULT_BASELINE_PATH,
   ROOT,
+  STATUS,
   validateBudgets,
   loadBudgets,
   computeStats,
@@ -21,6 +22,7 @@ const {
   parseArgs,
   runPerformance
 } = require('../scripts/performance.js');
+const { routeFragmentKey } = require('../scripts/performance/browser.js');
 
 const budgetFixture = {
   version: 1,
@@ -74,16 +76,16 @@ test('performance budgets cover every measured metric and accept the recorded ba
 
   assert.equal(budgets.version, 1);
   assert.equal(budgets.mode, 'report-only');
-  assert.equal(budgets.samples, 7);
+  assert.ok(Number.isInteger(budgets.samples) && budgets.samples > 0);
   assert.match(budgets.notes, /baseline/);
 
   assert.equal(baseline.schemaVersion, 1);
-  assert.equal(baseline.samples, 7);
+  assert.equal(baseline.samples, budgets.samples);
   assert.match(baseline.commit, /^[0-9a-f]{40}$/);
   assert.match(baseline.capturedAt, /^\d{4}-\d{2}-\d{2}T/);
   assert.match(baseline.environment.node, /^v\d+\./);
   assert.equal(typeof baseline.environment.platform, 'string');
-  assert.equal(baseline.environment.samples, 7);
+  assert.equal(baseline.environment.samples, budgets.samples);
   assert.equal(baseline.environment.instrumentation, 'harness-only (fixture injection); production userscript is not instrumented');
   assert.ok(baseline.environment.browser && baseline.environment.browser.product);
   assert.ok(baseline.environment.cpuModel);
@@ -192,6 +194,16 @@ test('evaluateScenario reports missing metrics and partial samples as missing-da
   assert.equal(invalid.metrics.leaks.invalidSamples, 1);
 });
 
+test('evaluateScenario treats fewer samples than configured as missing-data', () => {
+  const result = evaluateScenario('demo', validDemoSamples(1), budgetFixture.scenarios.demo, 3);
+  assert.equal(result.status, STATUS.MISSING_DATA);
+  assert.equal(result.samplesObserved, 1);
+  assert.equal(result.samplesExpected, 3);
+  assert.equal(result.metrics.initMs.incomplete, true);
+  assert.equal(result.metrics.initMs.missingSamples, 2);
+  assert.equal(result.checks.every(check => check.status === STATUS.MISSING_DATA), true);
+});
+
 test('evaluateScenario reports scenario failures instead of masking them as pass', () => {
   const result = evaluateScenario('demo', [
     { error: 'fixture failed' },
@@ -265,6 +277,20 @@ test('baseline diff reports deltas and missing baseline metrics explicitly', () 
   const unavailable = diffBaseline(report, { schemaVersion: 99 });
   assert.equal(unavailable.available, false);
   assert.match(unavailable.error, /версия/);
+
+  const zeroBaseline = {
+    ...baseline,
+    build: { ...baseline.build, rawBytes: 0 }
+  };
+  const zeroReport = buildReport({
+    rawSamples: { demo: validDemoSamples(3) },
+    budgets: { ...budgetFixture, scenarios: { demo: budgetFixture.scenarios.demo } },
+    buildMetrics: { rawBytes: 80, gzipBytes: 30 }
+  });
+  const zeroDiff = diffBaseline(zeroReport, zeroBaseline);
+  assert.equal(zeroDiff.build.rawBytes.deltaPct, null);
+  const zeroMarkdown = renderMarkdown({ ...zeroReport, baseline: zeroDiff });
+  assert.match(zeroMarkdown, /\+∞/);
 });
 
 test('report summary and renderMarkdown expose pass, over-budget and missing data', () => {
@@ -350,6 +376,22 @@ test('runPerformance handles harness failure and missing metrics without passing
   assert.ok(partialResult.report.summary.missingMetrics.includes('navigation.duplicateUiElements'));
   assert.equal(partialResult.shouldFail, true);
 
+  const truncatedRunner = async ({ samples: requestedSamples }) => {
+    const samples = fullRawSamples(budgets);
+    for (const scenarioName of Object.keys(samples)) {
+      samples[scenarioName] = samples[scenarioName].slice(0, 1);
+    }
+    assert.ok(requestedSamples > 1);
+    return { browser: { product: 'TestBrowser' }, samples };
+  };
+  const truncatedResult = await runPerformance({
+    runner: truncatedRunner,
+    writeOutput: false
+  });
+  assert.equal(truncatedResult.report.summary.status, STATUS.MISSING_DATA);
+  assert.ok(truncatedResult.report.summary.missingMetrics.includes('navigation.initMs'));
+  assert.equal(truncatedResult.shouldFail, true);
+
   const passingRunner = async () => ({
     browser: { product: 'TestBrowser' },
     samples: fullRawSamples(budgets)
@@ -361,6 +403,21 @@ test('runPerformance handles harness failure and missing metrics without passing
   assert.equal(passingResult.report.summary.status, 'pass');
   assert.equal(passingResult.report.baseline.available, true);
   assert.equal(passingResult.shouldFail, false);
+});
+
+test('routeFragmentKey maps every fixture route to a unique fragment key', () => {
+  const routes = {
+    '/manga/test-title/chapters': 'chapters',
+    '/user/42/about': 'profile',
+    '/forum': 'forum',
+    '/guild/top': 'guild-top',
+    '/manga/test-title/1': 'reader',
+    '/manga/test-title': 'title',
+    '/catalog': 'catalog'
+  };
+  for (const [pathname, expected] of Object.entries(routes)) {
+    assert.equal(routeFragmentKey(pathname), expected, pathname);
+  }
 });
 
 test('CLI arguments are validated', () => {

@@ -10,6 +10,7 @@
 
   const counters = {
     observerCallbacks: 0,
+    observerCallbackDurationMs: 0,
     mutationRecords: 0,
     intersectionCallbacks: 0,
     intersectionEntries: 0,
@@ -19,6 +20,7 @@
     listenersRemoved: 0,
     timersScheduled: 0,
     timersExecuted: 0,
+    timerCallbackDurationMs: 0,
     timersCleared: 0,
     apiRequests: 0
   };
@@ -99,7 +101,12 @@
       super((records, observer) => {
         counters.observerCallbacks++;
         counters.mutationRecords += records.length;
-        return callback(records, observer);
+        const started = performance.now();
+        try {
+          return callback(records, observer);
+        } finally {
+          counters.observerCallbackDurationMs += performance.now() - started;
+        }
       });
       observerState.set(this, state);
     }
@@ -194,7 +201,12 @@
           activeTimerIds.delete(id);
         }
         counters.timersExecuted++;
-        return callback.apply(this, args);
+        const started = performance.now();
+        try {
+          return callback.apply(this, args);
+        } finally {
+          counters.timerCallbackDurationMs += performance.now() - started;
+        }
       };
     }
     id = originalSetTimeout(wrapped, delay);
@@ -264,6 +276,7 @@
         liveListeners: countLiveListeners(),
         activeTimers: activeTimerIds.size,
         observerCallbacks: counters.observerCallbacks,
+        observerCallbackDurationMs: counters.observerCallbackDurationMs,
         mutationRecords: counters.mutationRecords,
         intersectionCallbacks: counters.intersectionCallbacks,
         intersectionEntries: counters.intersectionEntries,
@@ -271,6 +284,7 @@
         listenersRemoved: counters.listenersRemoved,
         timersScheduled: counters.timersScheduled,
         timersExecuted: counters.timersExecuted,
+        timerCallbackDurationMs: counters.timerCallbackDurationMs,
         timersCleared: counters.timersCleared,
         apiRequests: counters.apiRequests
       };

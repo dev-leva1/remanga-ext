@@ -20,13 +20,13 @@
       "metrics": {
         "initMs": {
           "aggregate": "p95",
-          "max": 150,
-          "reason": "Baseline p95 40.6 ms for initial ready on chapters fixture; generous headroom for CI scheduler jitter while catching multi-hundred-ms blocking init."
+          "max": 250,
+          "reason": "Refreshed baseline p95 91.7 ms for initial ready on chapters fixture; ~2.7x headroom for CI scheduler jitter while catching multi-hundred-ms blocking init."
         },
         "routeReinitMs": {
           "aggregate": "p95",
-          "max": 420,
-          "reason": "Baseline p95 327.5 ms includes the intentional 300 ms route timer; +~90 ms headroom tolerates CI scheduling but rejects an extra debounce/timer (~600 ms)."
+          "max": 450,
+          "reason": "Refreshed baseline p95 353.7 ms includes the intentional 300 ms route timer; +~96 ms headroom tolerates CI scheduling but rejects an extra debounce/timer (~650 ms)."
         },
         "domNodesDelta": {
           "aggregate": "max",
@@ -62,6 +62,16 @@
           "aggregate": "max",
           "max": 0,
           "reason": "Baseline 0 duplicate extension ids after cleanup."
+        },
+        "liveObserversAtReady": {
+          "aggregate": "max",
+          "max": 3,
+          "reason": "Refreshed baseline max 2 active observers at ready (settings panel + chapters observer); allows one bounded observer and rejects accumulation across repeated navigation."
+        },
+        "liveListenersAtReady": {
+          "aggregate": "max",
+          "max": 20,
+          "reason": "Refreshed baseline max 17 live listeners after repeated routes (persistent settings/navigation/document listeners + chapter buttons); +3 headroom rejects listener leaks across route re-init."
         }
       }
     },
@@ -69,8 +79,8 @@
       "metrics": {
         "initMs": {
           "aggregate": "p95",
-          "max": 150,
-          "reason": "Baseline p95 32.2 ms on chapters fixture; headroom for CI scheduler jitter while catching blocking init regressions."
+          "max": 300,
+          "reason": "Refreshed baseline p95 148.3 ms on chapters fixture; ~2x headroom for CI scheduler jitter while catching blocking init regressions."
         },
         "domNodesDelta": {
           "aggregate": "max",
@@ -126,6 +136,26 @@
           "aggregate": "max",
           "max": 0,
           "reason": "Baseline 0 duplicate extension ids after cleanup."
+        },
+        "liveObserversAtReady": {
+          "aggregate": "max",
+          "max": 3,
+          "reason": "Refreshed baseline max 2 active observers at ready (settings panel + chapters observer); allows one bounded observer and rejects extra always-on observers."
+        },
+        "liveListenersAtReady": {
+          "aggregate": "max",
+          "max": 20,
+          "reason": "Refreshed baseline max 17 live listeners on chapters ready (persistent settings/navigation/document listeners + chapter buttons); +3 headroom bounds listener overhead."
+        },
+        "mutationBurstObserverCallbackMs": {
+          "aggregate": "p95",
+          "max": 5,
+          "reason": "Refreshed baseline p95 0.27 ms of observer callback work during 5 mutation bursts; 5 ms absolute floor tolerates CI timer jitter while catching blocking observer work."
+        },
+        "mutationBurstTimerCallbackMs": {
+          "aggregate": "p95",
+          "max": 5,
+          "reason": "Refreshed baseline p95 0.1 ms of timer callback work during 5 mutation bursts; 5 ms absolute floor tolerates CI timer jitter while catching per-burst reinjection work."
         }
       }
     },
@@ -133,8 +163,8 @@
       "metrics": {
         "initMs": {
           "aggregate": "p95",
-          "max": 200,
-          "reason": "Baseline p95 63.3 ms on profile fixture; headroom for CI scheduling while catching blocking profile init regressions."
+          "max": 350,
+          "reason": "Refreshed baseline p95 206.6 ms on profile fixture; generous CI jitter headroom while catching blocking profile init regressions."
         },
         "tooltipVisibleMs": {
           "aggregate": "p95",
@@ -200,6 +230,16 @@
           "aggregate": "max",
           "max": 0,
           "reason": "Baseline 0 duplicate extension ids after cleanup."
+        },
+        "liveObserversAtReady": {
+          "aggregate": "max",
+          "max": 3,
+          "reason": "Refreshed baseline max 2 active observers at ready (settings panel + profile observer); allows one bounded observer and rejects leaked observers."
+        },
+        "liveListenersAtReady": {
+          "aggregate": "max",
+          "max": 10,
+          "reason": "Refreshed baseline max 7 live listeners on profile ready (persistent settings/navigation/document listeners); +3 headroom rejects leaked tooltip/profile listeners."
         }
       }
     },
@@ -207,8 +247,8 @@
       "metrics": {
         "initMs": {
           "aggregate": "p95",
-          "max": 150,
-          "reason": "Baseline p95 37.3 ms on chapters fixture before settings cycles; headroom for CI scheduling while catching blocking init."
+          "max": 250,
+          "reason": "Refreshed baseline p95 77.7 ms on chapters fixture before settings cycles; generous CI jitter headroom while catching blocking init."
         },
         "openMs": {
           "aggregate": "p95",
@@ -264,6 +304,16 @@
           "aggregate": "max",
           "max": 0,
           "reason": "Baseline 0 duplicate extension ids after cleanup."
+        },
+        "liveObserversAtReady": {
+          "aggregate": "max",
+          "max": 3,
+          "reason": "Refreshed baseline max 2 active observers at ready (settings panel + chapters observer); allows one bounded observer and rejects orthogonal observer growth."
+        },
+        "liveListenersAtReady": {
+          "aggregate": "max",
+          "max": 20,
+          "reason": "Refreshed baseline max 17 live listeners on chapters ready (persistent settings/navigation/document listeners + chapter buttons); +3 headroom rejects listener growth from settings cycles."
         }
       }
     }

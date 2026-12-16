@@ -111,6 +111,7 @@ function startFixtureServer() {
 
     const html = fixtures.template
       .split('__API_FIXTURE__').join(fixtures.api)
+      .split('__ROUTE_KEY__').join(routeKey)
       .split('__INITIAL_DOM__').join(fragment);
 
     response.writeHead(200, {
@@ -354,63 +355,24 @@ async function launchBrowser() {
   ];
 
   const child = spawn(browser.path, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  let cdp = null;
   let stderr = '';
   let settled = false;
 
-  const wsUrl = await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        reject(new Error(`Chromium не запустился за 15с: ${stderr.slice(-400)}`));
-      }
-    }, 15000);
-
-    child.stderr.on('data', chunk => {
-      stderr += chunk.toString();
-      const match = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/);
-      if (match && !settled) {
-        settled = true;
-        clearTimeout(timeout);
-        resolve(match[1]);
-      }
-    });
-    child.once('error', error => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(timeout);
-        reject(error);
-      }
-    });
-    child.once('exit', code => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(timeout);
-        reject(new Error(`Chromium завершился до запуска (код ${code}): ${stderr.slice(-400)}`));
-      }
-    });
-  });
-
-  const cdp = new CdpClient(wsUrl);
-  await cdp.connect();
-  const versionInfo = await cdp.send('Browser.getVersion');
-
-  return {
-    browser,
-    cdp,
-    versionInfo,
-    userDataDir,
-    async close() {
+  const close = async () => {
+    if (cdp) {
       cdp.close();
-      let exited = false;
+      cdp = null;
+    }
+    let exited = child.exitCode !== null;
+    if (!exited) {
       const exitPromise = new Promise(resolve => {
         child.once('exit', () => {
           exited = true;
           resolve();
         });
       });
-      if (child.exitCode === null) {
-        child.kill('SIGTERM');
-      }
+      child.kill('SIGTERM');
       await Promise.race([
         exitPromise,
         new Promise(resolve => setTimeout(resolve, 1000))
@@ -422,9 +384,59 @@ async function launchBrowser() {
           new Promise(resolve => setTimeout(resolve, 1000))
         ]);
       }
-      fs.rmSync(userDataDir, { recursive: true, force: true });
     }
+    fs.rmSync(userDataDir, { recursive: true, force: true });
   };
+
+  try {
+    const wsUrl = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error(`Chromium не запустился за 15с: ${stderr.slice(-400)}`));
+        }
+      }, 15000);
+
+      child.stderr.on('data', chunk => {
+        stderr += chunk.toString();
+        const match = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+        if (match && !settled) {
+          settled = true;
+          clearTimeout(timeout);
+          resolve(match[1]);
+        }
+      });
+      child.once('error', error => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeout);
+          reject(error);
+        }
+      });
+      child.once('exit', code => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeout);
+          reject(new Error(`Chromium завершился до запуска (код ${code}): ${stderr.slice(-400)}`));
+        }
+      });
+    });
+
+    const client = new CdpClient(wsUrl);
+    cdp = client;
+    await client.connect();
+    const versionInfo = await client.send('Browser.getVersion');
+    return {
+      browser,
+      cdp: client,
+      versionInfo,
+      userDataDir,
+      close
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
 }
 
 function withTimeout(promise, timeoutMs, label) {
