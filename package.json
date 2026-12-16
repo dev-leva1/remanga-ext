@@ -1,6 +1,6 @@
 {
   "name": "remanga-extension",
-  "version": "1.8.2",
+  "version": "1.9.0",
   "description": "Tampermonkey расширение для remanga.org и зеркала реманга.орг с автолайком и массовой отметкой глав",
   "main": "src/main.js",
   "scripts": {

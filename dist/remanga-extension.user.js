@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Remanga Enhanced
 // @namespace    remanga.ext
-// @version      1.8.2
+// @version      1.9.0
 // @description  Автоматизация действий на remanga.org и зеркале реманга.орг: автолайк, массовая отметка глав
 // @author       dev-leva1
 // @match        https://remanga.org/*
@@ -22,6 +22,11 @@
 
 /**
  * CHANGELOG
+ *
+ * v1.9.0 - Поддержка зеркала реманга.орг
+ * - Добавлена поддержка зеркала `реманга.орг` (`xn--80aaig9ahr.xn--c1avg`): `@match`, API-хост и `@connect`
+ * - API-клиент выбирает API-хост по домену и читает токен из `auth:token` / `token`
+ * - Настройки, статистика и контекст обратной связи работают на обеих площадках; обновлены валидаторы, feedback-bot и документация
  *
  * v1.8.2 - Исправление автокомментариев и CI/CD релизов
  * - Исправлен API-эндпоинт автокомментариев (`API v3`)
@@ -1027,7 +1032,7 @@ class Config {
    */
   export() {
     const exportData = {
-      version: '1.8.2',
+      version: '1.9.0',
       exportDate: new Date().toISOString(),
       settings: this.settings
     };
@@ -1530,7 +1535,7 @@ class UpdateChecker {
     this.config = config;
     this.notifications = notifications;
     this.updateURL = 'https://github.com/dev-leva1/remanga-ext/releases/latest/download/remanga-extension.user.js';
-    this.currentVersion = '1.8.2';
+    this.currentVersion = '1.9.0';
     this.checkInterval = 12 * 60 * 60 * 1000;
     this.isChecking = false;
     this.modal = null;
@@ -2535,7 +2540,7 @@ class SettingsPage {
     this.notifications = notifications;
     this.statistics = statistics;
     this.container = null;
-    this.currentVersion = '1.8.2';
+    this.currentVersion = '1.9.0';
     this.activeTab = 'automation';
     this.controller = collaborators instanceof SettingsPageController
       ? collaborators
@@ -3657,7 +3662,7 @@ class FeedbackButton {
    * Получение версии расширения
    */
   getVersion() {
-    return '1.8.2'; // Заменяется при сборке
+    return '1.9.0'; // Заменяется при сборке
   }
 
   resolveBotUsername() {
