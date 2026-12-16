@@ -52,7 +52,7 @@ docker build -t remanga-feedback-bot-ci feedback-bot
 | `src/utils/` | Валидация, DOM, логирование, changelog |
 | `feedback-bot/` | Отдельный Telegram-сервис |
 | `test/`, `feedback-bot/test/` | Unit-тесты на `node:test` |
-| `scripts/` | Вспомогательные скрипты (release notes, проверка контекста релиза и политики CI) |
+| `scripts/` | Вспомогательные скрипты (release notes, проверка контекста релиза, политика CI и классификатор PR metadata) |
 | `dist/` | Собранный userscript и логотип |
 | `docs/` | Документация |
 
@@ -68,6 +68,23 @@ Workflow `.github/workflows/ci.yml` запускается на pull request, pu
 - `codeql` — анализ `javascript-typescript` с `security-extended` в отдельном workflow `.github/workflows/codeql.yml` (PR, push в `main`, еженедельное расписание).
 
 Локально воспроизводите релевантные проверки перед PR: lint, тесты userscript и feedback-bot, сборку с проверкой воспроизводимости `dist`, проверку синтаксиса, audit и Docker build бота.
+
+## PR size labels
+
+Workflow `.github/workflows/pr-metadata.yml` автоматически считает advisory-метку размера PR по GitHub file metadata (`additions + deletions`, включая `previous_filename` при rename). Классификатор и definitions labels-as-code находятся в `scripts/ci/pr-metadata.js`; общий результат анализа (`analyzePullRequestFiles`) используется и для будущих high-risk/PR-комментариев. Границы доверия и активация записи описаны в [SECURITY.md](SECURITY.md#модель-доверия-ci-для-публичных-pr).
+
+Категории: production (исходники, конфиги, CI), tests (`test/`, `feedback-bot/test/`, `*.test.js`), docs (`docs/`, Markdown, LICENSE), lockfiles (`package-lock.json` и аналоги), generated/assets (`dist/`, minified/map/asset-файлы), migrations (`**/migrations/`). Размер PR считается по meaningful production churn (`production + migrations`), а для test-only PR — по tests. Lockfiles, generated/assets и docs не влияют на размер: generated/docs/lockfile-only PR и PR с нулём meaningful строк (включая пустой rename) получают **unrated** без `size:*` labels — нулевой шум никогда не превращается в `size:XS`, потому что пороги начинаются с 1. Миграции показываются отдельной категорией и не скрываются из review.
+
+| Label | Meaningful lines |
+| --- | --- |
+| `size:XS` | 1–9 |
+| `size:S` | 10–29 |
+| `size:M` | 30–99 |
+| `size:L` | 100–499 |
+| `size:XL` | 500–999 |
+| `size:XXL` | ≥1000 |
+
+Workflow запускается только из доверенного `main` и читает PR через GitHub API, не исполняя PR-код. Job `analyze` всегда выводит dry-run план (`add`/`remove`) и ничего не пишет. Запись включается отдельно repository variable `PR_METADATA_APPLY=true` после review; job `apply` обновляет только семейство `size:*` (ровно один label или ни одного для unrated) и сохраняет ручные labels. Перед записью проверяются актуальность head/state и полнота пагинированного списка файлов; при stale/incomplete данных labels не меняются, повторный идентичный запуск ничего не пишет.
 
 ## Проверки
 
